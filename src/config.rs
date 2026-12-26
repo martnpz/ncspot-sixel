@@ -33,7 +33,6 @@ pub enum LibraryTab {
     Albums,
     Artists,
     Playlists,
-    Podcasts,
     Browse,
 }
 
@@ -79,7 +78,6 @@ pub struct ConfigValues {
     pub default_keybindings: Option<bool>,
     pub keybindings: Option<HashMap<String, String>>,
     pub theme: Option<ConfigTheme>,
-    pub use_nerdfont: Option<bool>,
     pub flip_status_indicators: Option<bool>,
     pub audio_cache: Option<bool>,
     pub audio_cache_size: Option<u32>,
@@ -95,9 +93,6 @@ pub struct ConfigValues {
     pub shuffle: Option<bool>,
     pub repeat: Option<queue::RepeatSetting>,
     pub cover_max_scale: Option<f32>,
-    /// Deprecated: covers are always rendered with sixel. Kept so existing
-    /// configs that still set it continue to parse; the value is ignored.
-    pub cover_backend: Option<String>,
     pub playback_state: Option<PlaybackState>,
     pub track_format: Option<TrackFormat>,
     pub notification_format: Option<NotificationFormat>,
@@ -124,8 +119,8 @@ pub struct ConfigValues {
 pub struct StatusbarConfig {
     /// Rows occupied by the progress bar. 1 = one line (default), 2-3 = taller.
     pub height: Option<u8>,
-    /// Progress bar character style: `"square"` (█/░, default), `"thin"` (━/┉),
-    /// or `"rounded"` (█/░ with nerd-font half-circle end caps).
+    /// Progress bar character style: `"rounded"` (█/░ with nerd-font
+    /// half-circle end caps, default), `"square"` (█/░), or `"thin"` (━/┉).
     pub style: Option<String>,
     /// Left end cap for the `"rounded"` bar style.
     /// Default `""` (nf-ple-left_half_circle_thick).
@@ -133,8 +128,9 @@ pub struct StatusbarConfig {
     /// Right end cap for the `"rounded"` bar style.
     /// Default `""` (nf-ple-right_half_circle_thick).
     pub progress_cap_right: Option<String>,
-    /// Controls row button style: `"square"` (default, `button_open`/`button_close`
-    /// delimiters) or `"rounded"` (nerd-font half-circle pill around each icon).
+    /// Controls row button style: `"rounded"` (nerd-font half-circle pill
+    /// around each icon, default) or `"square"` (`button_open`/`button_close`
+    /// delimiters).
     pub controls_style: Option<String>,
     /// Opening delimiter for control buttons (`"square"` style). Default `"[ "`.
     pub button_open: Option<String>,
@@ -148,7 +144,7 @@ pub struct StatusbarConfig {
     pub controls_cap_right: Option<String>,
     /// Text (or icon) prepended to the title in the top border when the current
     /// track comes from Spotify recommendations. Set to `""` to disable.
-    /// Default `"[N] "`.
+    /// Default `"(\u{f4f5}) "`.
     pub suggested_tag: Option<String>,
     /// Animate a bright left-to-right shimmer over a recommended track's title.
     /// Default `true`.
@@ -158,22 +154,21 @@ pub struct StatusbarConfig {
 /// Configuration of the lyrics view, set in the `[lyrics]` table.
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 pub struct LyricsConfig {
-    /// Horizontal position of the lyrics text.
+    /// Horizontal position of the lyrics text. Default `"left"`.
     pub align: Option<LyricsAlign>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum LyricsAlign {
-    Left,
     #[default]
+    Left,
     Center,
     Right,
 }
 
 /// User overrides for the icons used across the UI, set in the `[icons]`
-/// table. Unset icons fall back to nerd-font or ASCII defaults depending on
-/// `use_nerdfont`.
+/// table. Unset icons fall back to the built-in Nerd Font defaults.
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 pub struct IconsConfig {
     pub playing: Option<String>,
@@ -251,43 +246,44 @@ pub enum IconKind {
 }
 
 impl IconKind {
-    /// (nerd-font default, ASCII default)
-    fn defaults(self) -> (&'static str, &'static str) {
+    /// Built-in Nerd Font default icon.
+    fn default_icon(self) -> &'static str {
         match self {
-            Self::Playing => ("\u{f04b} ", "▶ "),
-            Self::Paused => ("\u{f04c} ", "▮▮"),
-            Self::Stopped => ("\u{f04d} ", "◼ "),
-            Self::Repeat => ("\u{f0456} ", "R"),
-            Self::RepeatTrack => ("\u{f0458} ", "R"),
-            Self::RepeatOff => ("X", "X"),
-            Self::Shuffle => ("\u{f049d} ", "S"),
-            Self::SmartShuffle => ("\u{f0ae2} ", "S~"),
-            Self::ShuffleOff => ("X", "X"),
-            Self::PlayerPrev => ("\u{f04ae} ", "|<"),
-            Self::PlayerNext => ("\u{f04ad} ", ">|"),
-            Self::Saved => ("\u{f012c}", "✓"),
-            Self::Updating => ("\u{f04e6} ", "[U] "),
-            Self::LyricsCurrent => ("\u{f075a} ", "♪ "),
-            Self::Filter => ("\u{f002} ", "/ "),
-            Self::PaneBack => ("\u{f0141} ", "< "),
-            Self::PaneMenu => (" \u{f0140}", " ▾"),
-            Self::MenuSearch => ("\u{f002} ", "/ "),
-            Self::MenuFriends => ("\u{f0c0} ", "& "),
-            Self::MenuPlaylists => ("\u{f03a} ", "= "),
-            Self::MenuMixes => ("\u{f1bc} ", "≈ "),
-            Self::MenuAlbums => ("\u{f001} ", "♫ "),
-            Self::MenuArtists => ("\u{f007} ", "@ "),
-            Self::MenuRecommendations => ("\u{f005} ", "* "),
-            Self::MenuLyrics => ("\u{f075a} ", "♪ "),
-            Self::MenuQueue => ("\u{f03a} ", "= "),
-            Self::MenuAddToQueue => ("\u{f04b} ", "> "),
-            Self::MenuAddToPlaylist => ("\u{f0fe} ", "+ "),
-            Self::MenuRemoveFromPlaylist => ("\u{f146} ", "- "),
-            Self::MenuRemoveRecommendation => ("\u{f0a76} ", "✗ "),
-            Self::MenuShare => ("\u{f064} ", "↗ "),
+            Self::Playing => " \u{f04b} ",
+            Self::Paused => " \u{f04c} ",
+            Self::Stopped => " \u{f04d} ",
+            Self::Repeat => " \u{f0b6} ",
+            Self::RepeatTrack => " \u{f0b6} ",
+            Self::RepeatOff => " \u{f0b6} ",
+            Self::Shuffle => " \u{f074} ",
+            Self::SmartShuffle => " \u{f074}\u{f4f5}",
+            Self::ShuffleOff => " \u{f074} ",
+            Self::PlayerPrev => " \u{f2ea} ",
+            Self::PlayerNext => " \u{f2f9} ",
+            Self::Saved => "\u{f004}",
+            Self::Updating => "\u{f0997} ",
+            Self::LyricsCurrent => "\u{f0387} ",
+            Self::Filter => "\u{f422} ",
+            Self::PaneBack => "\u{f0d9} ",
+            Self::PaneMenu => " \u{f0d7}",
+            Self::MenuSearch => "\u{f002} ",
+            Self::MenuFriends => "\u{f0c0} ",
+            Self::MenuPlaylists => "\u{f0df2} ",
+            Self::MenuMixes => "\u{f1bc} ",
+            Self::MenuAlbums => "\u{f0025} ",
+            Self::MenuArtists => "\u{f0803} ",
+            Self::MenuRecommendations => "\u{f4f5} ",
+            Self::MenuLyrics => "\u{f0387} ",
+            Self::MenuQueue => "\u{f0cb} ",
+            Self::MenuAddToQueue => "\u{f095d} ",
+            Self::MenuAddToPlaylist => "\u{f067} ",
+            Self::MenuRemoveFromPlaylist => "\u{f06cc} ",
+            Self::MenuRemoveRecommendation => "\u{f00d} ",
+            Self::MenuShare => "\u{f14d} ",
         }
     }
 }
+
 
 /// Configuration of the multi-pane "panes" screen.
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -300,7 +296,7 @@ pub struct LayoutConfig {
     /// Options for the "info" pane.
     pub info: Option<InfoConfig>,
     /// Empty cells between the screen edge and between adjacent pane islands
-    /// (sets both x and y). Default 1. Overridden by `gap_x` / `gap_y`.
+    /// (sets both x and y). Default 0. Overridden by `gap_x` / `gap_y`.
     pub gap: Option<u8>,
     /// Horizontal gap only (between columns and left/right screen edges).
     pub gap_x: Option<u8>,
@@ -318,10 +314,10 @@ pub struct LayoutConfig {
 /// Options for the browser pane (`[layout.browser]`).
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 pub struct BrowserConfig {
-    /// Sections shown in the dropdown, in order. Valid: "search",
-    /// "playlists", "albums", "artists", "recommendations".
+    /// Sections shown in the dropdown, in order. Valid: "search", "friends",
+    /// "playlists", "mixes", "albums", "artists", "recommendations".
     pub sections: Option<Vec<String>>,
-    /// Section selected at startup.
+    /// Section selected at startup. Default `"playlists"`.
     pub default_section: Option<String>,
     /// Sorting of section lists: "default" (Spotify order) or "name".
     pub sort: Option<String>,
@@ -345,8 +341,8 @@ pub struct TracksPaneConfig {
     /// Default sort order applied when opening a playlist or album.
     /// Values: `"last_added"`, `"first_added"`, `"duration"`,
     /// `"alphabetical"`, `"reverse"` (reverse alphabetical).
-    /// Omit to keep Spotify's original order. A manual `sort` command
-    /// overrides this and is remembered per playlist.
+    /// Default `"last_added"`. A manual `sort` command overrides this and is
+    /// remembered per playlist.
     pub default_sort: Option<String>,
 }
 
@@ -362,7 +358,7 @@ pub struct ColumnConfig {
     /// Width of the column as a percentage of the screen width.
     pub width: u8,
     /// Panes stacked vertically in this column, top to bottom. Valid names:
-    /// playlists, tracks, cover, lyrics, queue.
+    /// browser, info, lyrics, cover, queue, playlists, tracks.
     pub panes: Vec<String>,
     /// Height of each pane as a percentage of the column height. Must match
     /// the length of `panes`; values need not sum to 100 (the last pane gets
@@ -375,23 +371,42 @@ impl Default for LayoutConfig {
         Self {
             columns: vec![
                 ColumnConfig {
-                    width: 50,
+                    width: 70,
                     panes: vec!["browser".into()],
                     heights: None,
                 },
                 ColumnConfig {
-                    width: 50,
+                    width: 30,
                     panes: vec!["info".into(), "lyrics".into()],
-                    heights: Some(vec![30, 70]),
+                    heights: Some(vec![40, 60]),
                 },
             ],
-            browser: None,
-            tracks: None,
-            info: None,
-            gap: None,
+            browser: Some(BrowserConfig {
+                sections: Some(vec![
+                    "search".into(),
+                    "friends".into(),
+                    "playlists".into(),
+                    "mixes".into(),
+                    "albums".into(),
+                    "artists".into(),
+                    "recommendations".into(),
+                ]),
+                default_section: Some("playlists".into()),
+                row_height: Some(2),
+                thumbnails: Some(true),
+                ..Default::default()
+            }),
+            tracks: Some(TracksPaneConfig {
+                row_height: Some(2),
+                thumbnails: Some(true),
+                filter_row: Some(true),
+                default_sort: Some("last_added".into()),
+            }),
+            info: Some(InfoConfig { genres: Some(2) }),
+            gap: Some(0),
             gap_x: None,
             gap_y: None,
-            padding: None,
+            padding: Some(0),
             padding_x: None,
             padding_y: None,
         }
@@ -582,8 +597,8 @@ impl Config {
         self.values.read().unwrap()
     }
 
-    /// Resolve an icon: user override from `[icons]`, then the nerd-font
-    /// default if `use_nerdfont` is set, then the ASCII default.
+    /// Resolve an icon: user override from `[icons]`, then the built-in
+    /// Nerd Font default.
     pub fn icon(&self, kind: IconKind) -> String {
         let values = self.values();
         let user_icon = values.icons.as_ref().and_then(|icons| {
@@ -623,14 +638,7 @@ impl Config {
             .clone()
         });
 
-        user_icon.unwrap_or_else(|| {
-            let (nerdfont, ascii) = kind.defaults();
-            if values.use_nerdfont.unwrap_or(false) {
-                nerdfont.to_string()
-            } else {
-                ascii.to_string()
-            }
-        })
+        user_icon.unwrap_or_else(|| kind.default_icon().to_string())
     }
 
     /// Get the runtime user state values.
@@ -804,23 +812,28 @@ mod tests {
     }
 
     #[test]
+    fn removed_legacy_keys_are_accepted_and_ignored() {
+        let values: ConfigValues = toml::from_str(
+            r#"
+            use_nerdfont = false
+            cover_backend = "ueberzug"
+            "#,
+        )
+        .expect("removed legacy keys must not break existing configs");
+        assert!(values.icons.is_none());
+        let cfg = Config::new_for_test_with_values(values);
+        assert_eq!(cfg.icon(IconKind::Playing), " \u{f04b} ");
+    }
+
+    #[test]
     fn icon_resolution_precedence() {
-        // ASCII defaults without nerdfont
+        // Built-in Nerd Font defaults
         let cfg = Config::new_for_test();
-        assert_eq!(cfg.icon(IconKind::Playing), "▶ ");
-        assert_eq!(cfg.icon(IconKind::Saved), "✓");
+        assert_eq!(cfg.icon(IconKind::Playing), " \u{f04b} ");
+        assert_eq!(cfg.icon(IconKind::Saved), "\u{f004}");
 
-        // Nerd-font defaults with use_nerdfont
+        // User overrides beat the built-in defaults
         let cfg = Config::new_for_test_with_values(ConfigValues {
-            use_nerdfont: Some(true),
-            ..Default::default()
-        });
-        assert_eq!(cfg.icon(IconKind::Playing), "\u{f04b} ");
-        assert_eq!(cfg.icon(IconKind::Saved), "\u{f012c}");
-
-        // User overrides beat both defaults
-        let cfg = Config::new_for_test_with_values(ConfigValues {
-            use_nerdfont: Some(true),
             icons: Some(IconsConfig {
                 playing: Some(">> ".into()),
                 ..Default::default()
@@ -828,7 +841,7 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(cfg.icon(IconKind::Playing), ">> ");
-        // Unset icons still fall back to the nerd-font default
-        assert_eq!(cfg.icon(IconKind::Paused), "\u{f04c} ");
+        // Unset icons still fall back to the built-in default
+        assert_eq!(cfg.icon(IconKind::Paused), " \u{f04c} ");
     }
 }

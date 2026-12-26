@@ -5,23 +5,22 @@
 # Example configuration for ncspot-sixel.
 # Copy to ~/.config/ncspot/config.toml and adjust to taste.
 # All keys are optional; the values shown here are the defaults unless noted.
+# Legacy keys `use_nerdfont` and `cover_backend` are accepted but ignored:
+# Nerd Font glyphs and sixel rendering are always used.
 # Full reference: doc/users.md
-
-# Nerd Font glyphs for playback/repeat/shuffle/saved indicators.
-use_nerdfont = true
 
 # Show the icon of the action play/pause would trigger instead of the
 # current playback state.
-flip_status_indicators = false
+flip_status_indicators = true
 
 # Screen shown after startup: "panes" (multi-pane layout, default),
-# "library", "search", "queue", "lyrics" or "cover".
+# "library", "lyrics" or "cover".
 initial_screen = "panes"
 
 # Streaming bitrate in kbps. Valid: 96, 160, 320. 320 is the maximum the
 # Spotify/librespot API exposes (there is no lossless tier).
 bitrate = 320
-gapless = true
+gapless = false
 
 ###############################################################################
 # Audio (native PipeWire sink)
@@ -44,9 +43,8 @@ pipewire_quantum = 1024
 # Cover art
 ###############################################################################
 
-# Covers are rendered in-process with sixel (requires a sixel-capable
-# terminal; support is detected via the terminal's DA1 reply at startup).
-# The legacy `cover_backend` key is accepted but ignored.
+# Covers are always rendered in-process with sixel; a sixel-capable terminal
+# is required. The removed `cover_backend` key is accepted but ignored.
 
 # Maximum scaling ratio for cover art (useful on HiDPI displays).
 #cover_max_scale = 1.0
@@ -59,8 +57,8 @@ pipewire_quantum = 1024
 # names: browser, tracks, info, cover, lyrics, playlists, queue.
 #
 # - browser: section browser; its title is a dropdown (click it or press
-#   Shift+O) switching between Search / Playlists / Albums / Artists /
-#   Recommendations. Open the selected item with "o".
+#   Shift+O) switching between Search / Friends / Playlists / Mixes / Albums /
+#   Artists / Recommendations. Open the selected item with "o".
 # - tracks:  target pane where playlists/albums/etc. open as a track list
 #   with album-art thumbnails; navigation stacks here, Backspace goes back.
 # - info:    cover of the playing track + title / artist / genres.
@@ -72,23 +70,23 @@ pipewire_quantum = 1024
 # The layout below is the built-in default.
 
 # Empty cells between the screen edge and between adjacent pane islands.
-# 0 = no gap (panes touch), 1 = default, 2+ = wider gutters.
-#gap = 1
+# 0 = no gap (panes touch, default), 1+ = wider gutters.
+#gap = 0
 
 # Extra padding inside each island border on all sides (border is always 1 cell).
 # 0 = content touches the border (default), 1+ = breathing room inside.
 #padding = 0
 
 [[layout.columns]]
-width = 50
+width = 70
 panes = ["browser"]
 
 [[layout.columns]]
-width = 50
+width = 30
 panes = ["info", "lyrics"]
 # Per-pane height as % of column height; last pane gets the remainder.
 # Must have the same number of entries as `panes`. Omit for even split.
-heights = [30, 70]
+heights = [40, 60]
 
 [layout.browser]
 # Dropdown sections, in order. "mixes" lists the Spotify-made playlists in
@@ -133,17 +131,17 @@ genres = 2
 # # Rows for the progress bar. 1 = one thin line (default), 2-3 = taller bar.
 # height = 1
 # # Progress bar character style:
-# #   "square"  — █/░ (default)
+# #   "rounded" — █/░ with nerd-font half-circle end caps (default)
+# #   "square"  — █/░
 # #   "thin"    — ━/┉
-# #   "rounded" — █/░ with nerd-font half-circle end caps
-# style = "square"
+# style = "rounded"
 # # End caps for the "rounded" style (nerd font glyphs).
 # progress_cap_left  = ""   # nf-ple-left_half_circle_thick
 # progress_cap_right = ""   # nf-ple-right_half_circle_thick
 # # Controls row button style:
-# #   "square"  — bracket delimiters below (default)
-# #   "rounded" — nerd-font half-circle pill around each icon
-# controls_style = "square"
+# #   "rounded" — nerd-font half-circle pill around each icon (default)
+# #   "square"  — bracket delimiters below
+# controls_style = "rounded"
 # # Delimiters wrapped around each button ("square" style).
 # button_open  = "[ "
 # button_close = " ]"
@@ -152,7 +150,7 @@ genres = 2
 # controls_cap_right = ""   # nf-ple-right_half_circle_thick
 # # Tag prepended to the track title when the track is a Spotify recommendation
 # # (smart shuffle or "Similar to …" list). Set to "" to disable.
-# suggested_tag = "[N] "
+# suggested_tag = "() "
 # # Animate a bright left-to-right shimmer over a recommended track's title.
 # suggested_shimmer = true
 
@@ -167,47 +165,47 @@ genres = 2
 
 [lyrics]
 # Horizontal text position: "left", "center" or "right".
-align = "center"
+align = "left"
 
 ###############################################################################
 # Icons
 ###############################################################################
-# Override individual icons. Unset icons fall back to Nerd Font defaults
-# when use_nerdfont is enabled, ASCII defaults otherwise.
+# Override individual icons. Unset icons fall back to the built-in Nerd Font
+# defaults shown below. All values are optional.
 
 #[icons]
-#playing = "▶ "
-#paused = "▮▮"
-#stopped = "◼ "
-#repeat = "R"           # repeat playlist
-#repeat_track = "R"     # repeat one track
-#repeat_off = "X"       # no repeat
-#shuffle = "S"          # shuffle on
-#smart_shuffle = "S~"   # smart shuffle (visual only, same playback as shuffle)
-#shuffle_off = "X"      # shuffle off
-#player_prev = "|<"     # skip-previous button in the player bar
-#player_next = ">|"     # skip-next button in the player bar
-#saved = "♥"
-#updating = "[U] "
-#lyrics_current = "♪ "
-#filter = "> "         # icon shown in the track-list filter input row
-#pane_back = " "    # prefix shown in pane title when the view stack has depth > 1
-#pane_menu = " "    # suffix shown in pane title when the view has a dropdown action
+#playing = "  "
+#paused = "  "
+#stopped = "  "
+#repeat = "  "           # repeat playlist
+#repeat_track = "  "     # repeat one track
+#repeat_off = "  "       # no repeat
+#shuffle = "  "          # shuffle on
+#smart_shuffle = " "   # smart shuffle (visual only, same playback as shuffle)
+#shuffle_off = "  "      # shuffle off
+#player_prev = "  "     # skip-previous button in the player bar
+#player_next = "  "     # skip-next button in the player bar
+#saved = ""
+#updating = "󰦗 "
+#lyrics_current = "󰎇 "
+#filter = " "         # icon shown in the track-list filter input row
+#pane_back = " "      # prefix shown in pane title when the view stack has depth > 1
+#pane_menu = " "      # suffix shown in pane title when the view has a dropdown action
 # Drop-menu item icons (prefix before the label in every dropdown).
-#menu_search = "/ "
-#menu_friends = "& "
-#menu_playlists = "= "
-#menu_mixes = "≈ "
-#menu_albums = "♫ "
-#menu_artists = "@ "
-#menu_recommendations = "* "
-#menu_lyrics = "♪ "
-#menu_queue = "= "
-#menu_add_to_queue = "> "
-#menu_add_to_playlist = "+ "
-#menu_remove_from_playlist = "- "
-#menu_remove_recommendation = "✗ "  # "Remove recommendation" (recommended songs only)
-#menu_share = "↗ "
+#menu_search = " "
+#menu_friends = " "
+#menu_playlists = "󰷲 "
+#menu_mixes = " "
+#menu_albums = "󰀥 "
+#menu_artists = "󰠃 "
+#menu_recommendations = " "
+#menu_lyrics = "󰎇 "
+#menu_queue = " "
+#menu_add_to_queue = "󰥝 "
+#menu_add_to_playlist = " "
+#menu_remove_from_playlist = "󰛌 "
+#menu_remove_recommendation = " "  # "Remove recommendation" (recommended songs only)
+#menu_share = " "
 
 ###############################################################################
 # Theme colors
@@ -248,7 +246,7 @@ align = "center"
 ## Drop-menu colors (section-switcher dropdown and Now Playing options).
 ## Defaults inherit from the main palette entries shown on the right.
 #dropdown_fg          = "Primary"           # text color of unfocused rows
-#dropdown_bg          = "HighlightInactive" # background of unfocused rows
+#dropdown_bg          = "Shadow"           # background of unfocused rows
 #dropdown_focused_fg  = "HighlightText"     # text color of the focused row
 #dropdown_focused_bg  = "Highlight"         # background of the focused row
 #dropdown_border      = "TitleSecondary"    # border color of the rounded box
@@ -270,6 +268,7 @@ align = "center"
 
 ## Playback
 #"Shift+p"  = "playpause"
+#"Space"    = "playpause"
 #"Shift+s"  = "stop"
 #"<"        = "previous"
 #">"        = "next"
@@ -286,13 +285,12 @@ align = "center"
 
 ## Queue / track actions
 #"Enter"    = "play"
-#"Space"    = "queue ; move down"
 #"."        = "playnext ; move down"
-#"c"        = "clear"
+#"x"        = "clear"
 #"s"        = "save"
 #"Ctrl+s"   = "save queue"
 #"d"        = "delete"
-#"x"        = "share selected"     # requires share_clipboard feature
+#"c"        = "share selected"     # requires share_clipboard feature
 #"Shift+x"  = "share current"      # requires share_clipboard feature
 #"Ctrl+v"   = "insert"             # insert URL from clipboard (share_clipboard)
 
@@ -309,11 +307,9 @@ align = "center"
 #"?"        = "help"
 
 ## Focus screens / panes
-#"F1"       = "focus queue"
-#"F2"       = "focus search"
 #"F3"       = "focus library"
 #"F4"       = "focus panes"
-#"F8"       = "focus cover"        # requires cover feature
+#"F8"       = "focus cover"
 #"F9"       = "focus lyrics"
 #"Tab"      = "focuspane next"
 #"Alt+h"    = "focuspane left"

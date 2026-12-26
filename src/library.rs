@@ -17,7 +17,6 @@ use crate::model::album::Album;
 use crate::model::artist::Artist;
 use crate::model::playable::Playable;
 use crate::model::playlist::Playlist;
-use crate::model::show::Show;
 use crate::model::track::Track;
 use crate::spotify::Spotify;
 
@@ -33,9 +32,6 @@ const CACHE_ARTISTS: &str = "artists.db";
 /// Cached playlists database filename.
 const CACHE_PLAYLISTS: &str = "playlists.db";
 
-/// Cached shows database filename.
-const CACHE_SHOWS: &str = "shows.db";
-
 /// Skip the API re-enumeration on launch if the library was synced within this
 /// many seconds. A manual `update` (or a library-modifying action) bypasses it.
 const LIBRARY_SYNC_TTL_SECS: i64 = 3600;
@@ -48,7 +44,6 @@ pub struct Library {
     pub albums: Arc<RwLock<Vec<Album>>>,
     pub artists: Arc<RwLock<Vec<Artist>>>,
     pub playlists: Arc<RwLock<Vec<Playlist>>>,
-    pub shows: Arc<RwLock<Vec<Show>>>,
     pub is_done: Arc<RwLock<bool>>,
     pub user_id: Option<String>,
     pub display_name: Option<String>,
@@ -66,7 +61,6 @@ impl Library {
             albums: Arc::new(RwLock::new(Vec::new())),
             artists: Arc::new(RwLock::new(Vec::new())),
             playlists: Arc::new(RwLock::new(Vec::new())),
-            shows: Arc::new(RwLock::new(Vec::new())),
             is_done: Arc::new(RwLock::new(false)),
             user_id: None,
             display_name: None,
@@ -86,7 +80,6 @@ impl Library {
             albums: Arc::new(RwLock::new(Vec::new())),
             artists: Arc::new(RwLock::new(Vec::new())),
             playlists: Arc::new(RwLock::new(Vec::new())),
-            shows: Arc::new(RwLock::new(Vec::new())),
             is_done: Arc::new(RwLock::new(false)),
             user_id,
             display_name,
@@ -249,10 +242,6 @@ impl Library {
                 &config::cache_path(CACHE_ARTISTS),
                 &mut library.artists.write().unwrap(),
             );
-            library.load_cache(
-                &config::cache_path(CACHE_SHOWS),
-                &mut library.shows.write().unwrap(),
-            );
             if should_sync {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
                 let playlists = library.sync_section(Self::fetch_playlists, deadline);
@@ -284,15 +273,8 @@ impl Library {
                         &library.artists.read().unwrap(),
                     );
                 }
-                let shows = library.sync_section(Self::fetch_shows, deadline);
-                if shows {
-                    library.save_cache(
-                        &config::cache_path(CACHE_SHOWS),
-                        &library.shows.read().unwrap(),
-                    );
-                }
                 let mixes = library.fetch_session_playlists();
-                if playlists && tracks && albums && artists && shows && mixes {
+                if playlists && tracks && albums && artists && mixes {
                     library.mark_synced();
                 } else {
                     library.ev.send(crate::events::Event::Message(Err(
@@ -327,27 +309,6 @@ impl Library {
             }
         }
         false
-    }
-
-    /// Fetch the shows from the web API and save them to the local library.
-    fn fetch_shows(&self) -> bool {
-        let mut saved = Vec::new();
-        let mut offset = 0;
-        loop {
-            let Ok(page) = self.spotify.api.get_saved_shows(offset) else {
-                return false;
-            };
-            offset = page.offset + page.items.len() as u32;
-            saved.extend(page.items.iter().map(|s| (&s.show).into()));
-            if page.next.is_none() {
-                break;
-            }
-            if page.items.is_empty() {
-                return false;
-            }
-        }
-        *self.shows.write().unwrap() = saved;
-        true
     }
 
     /// Fetch the playlists from the web API and save them to the local library. This synchronizes
@@ -956,44 +917,6 @@ impl Library {
             &config::cache_path(CACHE_PLAYLISTS),
             &self.playlists.read().unwrap(),
         );
-    }
-
-    /// Check whether `show` is already in the user's library.
-    pub fn is_saved_show(&self, show: &Show) -> bool {
-        if !*self.is_done.read().unwrap() {
-            return false;
-        }
-
-        let shows = self.shows.read().unwrap();
-        shows.iter().any(|s| s.id == show.id)
-    }
-
-    /// Save the `show` to the user's library.
-    pub fn save_show(&self, show: &Show) {
-        if !*self.is_done.read().unwrap() {
-            return;
-        }
-
-        if self.spotify.api.save_shows(&[show.id.as_str()]).is_ok() {
-            {
-                let mut store = self.shows.write().unwrap();
-                if !store.iter().any(|s| s.id == show.id) {
-                    store.insert(0, show.clone());
-                }
-            }
-        }
-    }
-
-    /// Remove the `show` from the user's library.
-    pub fn unsave_show(&self, show: &Show) {
-        if !*self.is_done.read().unwrap() {
-            return;
-        }
-
-        if self.spotify.api.unsave_shows(&[show.id.as_str()]).is_ok() {
-            let mut store = self.shows.write().unwrap();
-            *store = store.iter().filter(|s| s.id != show.id).cloned().collect();
-        }
     }
 
     /// Force redraw the user interface.

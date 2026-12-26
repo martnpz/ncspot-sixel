@@ -92,7 +92,6 @@ pub fn download(url: String, path: std::path::PathBuf) -> Result<(), std::io::Er
 /// If the directory already exists and has the correct permissions, this function just returns the
 /// existing directory. The contents stored in this directory are not necessarily persisted across
 /// reboots. Stored files should be small since they could reside in memory (like on a tmpfs mount).
-#[cfg(unix)]
 pub fn create_runtime_directory() -> Result<PathBuf, Box<dyn std::error::Error>> {
     use std::{
         fs::{self, Permissions},
@@ -122,24 +121,14 @@ pub fn create_runtime_directory() -> Result<PathBuf, Box<dyn std::error::Error>>
 
 /// Return the path to the current user's runtime directory, or None if it couldn't be found.
 /// This function does not guarantee correct ownership or permissions of the directory.
-#[cfg(unix)]
 pub fn user_runtime_directory() -> Option<PathBuf> {
-    let linux_runtime_directory =
-        PathBuf::from(format!("/run/user/{}/", unsafe { libc::getuid() }));
-    let unix_runtime_directory = PathBuf::from("/tmp/");
-
     if let Some(xdg_runtime_directory) = xdg_runtime_directory() {
         Some(xdg_runtime_directory.join("ncspot"))
-    } else if cfg!(target_os = "linux") && linux_runtime_directory.exists() {
-        Some(linux_runtime_directory.join("ncspot"))
-    } else if unix_runtime_directory.exists() {
-        Some(unix_runtime_directory.join(format!("ncspot-{}", unsafe { libc::getuid() })))
     } else {
         None
     }
 }
 
-#[cfg(unix)]
 fn xdg_runtime_directory() -> Option<PathBuf> {
     std::env::var("XDG_RUNTIME_DIR").ok().map(Into::into)
 }

@@ -810,7 +810,6 @@ mod tests {
     fn track_id(p: &Playable) -> &str {
         match p {
             Playable::Track(t) => t.id.as_deref().unwrap_or(""),
-            Playable::Episode(_) => "",
         }
     }
 
@@ -865,9 +864,8 @@ mod tests {
         let tracks = (0..30)
             .map(|i| {
                 let mut track = make_track(i);
-                if let Playable::Track(t) = &mut track {
-                    t.is_suggested = i >= 20;
-                }
+                let Playable::Track(t) = &mut track;
+                t.is_suggested = i >= 20;
                 track
             })
             .collect();
@@ -892,9 +890,7 @@ mod tests {
         q.set_shuffle(true);
         q.cfg.with_state_mut(|s| s.smart_shuffle_visual = true);
         let expected: Vec<_> = q.queue.read().unwrap().iter().map(Playable::uri).collect();
-        let Playable::Track(track) = make_track(3) else {
-            unreachable!()
-        };
+        let Playable::Track(track) = make_track(3);
         q.finish_smart_shuffle(0, &expected, Ok(vec![track.clone()]));
         assert_eq!(q.len(), 2);
         let generation = q.smart_generation.load(AtomicOrdering::Relaxed);

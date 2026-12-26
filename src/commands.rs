@@ -8,19 +8,17 @@ use crate::command::{
     TargetMode, parse,
 };
 use crate::config::{Config, user_configuration_directory};
-use crate::events::EventManager;
 use crate::ext_traits::CursiveExt;
 use crate::library::Library;
 use crate::queue::{Queue, RepeatSetting};
 use crate::spotify::{Spotify, VOLUME_PERCENT};
-use crate::traits::{IntoBoxedViewExt, ListItem, ViewExt};
+use crate::traits::{ListItem, ViewExt};
 use crate::ui::contextmenu::{
     AddToPlaylistMenu, ContextMenu, SelectArtistActionMenu, SelectArtistMenu,
 };
 use crate::ui::help::HelpView;
 use crate::ui::layout::Layout;
 use crate::ui::modal::Modal;
-use crate::ui::search_results::SearchResultsView;
 use cursive::Cursive;
 use cursive::event::{Event, Key};
 use cursive::traits::View;
@@ -43,7 +41,6 @@ pub struct CommandManager {
     queue: Arc<Queue>,
     library: Arc<Library>,
     config: Arc<Config>,
-    events: EventManager,
 }
 
 impl CommandManager {
@@ -52,7 +49,6 @@ impl CommandManager {
         queue: Arc<Queue>,
         library: Arc<Library>,
         config: Arc<Config>,
-        events: EventManager,
     ) -> Self {
         let bindings = RefCell::new(Self::get_bindings(&config));
         Self {
@@ -62,7 +58,6 @@ impl CommandManager {
             queue,
             library,
             config,
-            events,
         }
     }
 
@@ -242,22 +237,21 @@ impl CommandManager {
                 Ok(None)
             }
             Command::Search(term) => {
-                let view = if !term.is_empty() {
-                    Some(SearchResultsView::new(
-                        term.clone(),
-                        self.events.clone(),
-                        self.queue.clone(),
-                        self.library.clone(),
-                    ))
-                } else {
-                    None
-                };
-                s.call_on_name("main", |v: &mut Layout| {
-                    v.set_screen("search");
-                    if let Some(results) = view {
-                        v.push_view(results.into_boxed_view_ext())
-                    }
+                let term = term.clone();
+                let focused = s.call_on_name("main", |v: &mut Layout| {
+                    v.focus_root_screen("panes")
                 });
+                if matches!(focused, Some(true)) {
+                    s.call_on_name("panes", |panes: &mut crate::ui::panes::PaneLayoutView| {
+                        panes.focus_kind("browser");
+                    });
+                    s.call_on_name(
+                        "browser",
+                        |browser: &mut crate::ui::browser::BrowserView| {
+                            browser.search(&term);
+                        },
+                    );
+                }
                 Ok(None)
             }
             Command::Logout => {
@@ -421,14 +415,8 @@ impl CommandManager {
         kb.insert("Shift+s".into(), vec![Command::Stop]);
         kb.insert("<".into(), vec![Command::Previous]);
         kb.insert(">".into(), vec![Command::Next]);
-        kb.insert("c".into(), vec![Command::Clear]);
-        kb.insert(
-            "Space".into(),
-            vec![
-                Command::Queue,
-                Command::Move(MoveMode::Down, Default::default()),
-            ],
-        );
+        kb.insert("x".into(), vec![Command::Clear]);
+        kb.insert("Space".into(), vec![Command::TogglePlay]);
         kb.insert(
             ".".into(),
             vec![
@@ -468,12 +456,10 @@ impl CommandManager {
 
         #[cfg(feature = "share_clipboard")]
         {
-            kb.insert("x".into(), vec![Command::Share(TargetMode::Selected)]);
+            kb.insert("c".into(), vec![Command::Share(TargetMode::Selected)]);
             kb.insert("Shift+x".into(), vec![Command::Share(TargetMode::Current)]);
         }
 
-        kb.insert("F1".into(), vec![Command::Focus("queue".into())]);
-        kb.insert("F2".into(), vec![Command::Focus("search".into())]);
         kb.insert("F3".into(), vec![Command::Focus("library".into())]);
         kb.insert("F4".into(), vec![Command::Focus("panes".into())]);
 
@@ -491,7 +477,6 @@ impl CommandManager {
             "Alt+l".into(),
             vec![Command::FocusPane(PaneDirection::Right)],
         );
-        #[cfg(feature = "cover")]
         kb.insert("F8".into(), vec![Command::Focus("cover".into())]);
         kb.insert("F9".into(), vec![Command::Focus("lyrics".into())]);
         kb.insert("?".into(), vec![Command::Help]);

@@ -9,34 +9,42 @@
   <img alt="ncspot-sixel home" src="images/home.png">
 </div>
 
-ncspot is an ncurses Spotify client written in Rust using librespot. It is heavily inspired by
-ncurses MPD clients, such as [ncmpc](https://musicpd.org/clients/ncmpc/). My motivation was to
-provide a simple and resource friendly alternative to the official client as well as to support
-platforms that currently don't have a Spotify client, such as the \*BSDs.
+`ncspot-sixel` is a Linux-first fork of [ncspot](https://github.com/hrkfdn/ncspot)
+tuned for Arch Linux x86_64, Hyprland/Wayland, Alacritty with sixel support,
+and PipeWire. It is intentionally kept as a personal single-machine build:
+macOS/Windows/BSD support and packaging scaffolding have been removed.
 
-ncspot only works with a Spotify premium account as it offers features that are not available for
+`ncspot` only works with a Spotify premium account as it offers features that are not available for
 free accounts.
 
 ## Features
 - Support for tracks, albums, playlists, genres, searching...
 - Small [resource footprint](doc/resource_footprint.md)
-- Support for a lot of platforms
 - Vim keybindings out of the box
-- IPC socket for remote control
-- Image rendering on sixel capable terminals
+- IPC socket for remote control and MPRIS integration
+- Native PipeWire audio sink with PulseAudio fallback
+- Always-on sixel album art and thumbnails
+- Nerd Font icons throughout the UI
 - Synced lyrics pane
-- Customizable player status bar
-- Spotify recomendations
+- Customizable multi-pane layout and player status bar
+- Spotify recommendations and smart shuffle
+- Desktop notifications and sharing to the system clipboard
 
 ## Configuration
-A configuration file example is provided. The default location is `~/.config/ncspot/config.toml`. Detailed
-configuration information can be found [here](/doc/users.md#configuration).
+A configuration file example is provided at
+[`config.toml.example`](config.toml.example). The default location is
+`~/.config/ncspot/config.toml`. Detailed configuration information can be found
+[here](doc/users.md#configuration).
+
+The fork's built-in defaults match the author's current preferences. Existing
+configs may still set the removed `use_nerdfont` and `cover_backend` keys; they
+are ignored.
 
 ## Building
-Building ncspot requires a working [Rust installation](https://www.rust-lang.org/tools/install) and
-a Python 3 installation. To compile ncspot, run `cargo build`. For detailed instructions on building
-ncspot, there is more information [here](/doc/developers.md).
+Building requires a working [Rust installation](https://www.rust-lang.org/tools/install)
+and the Linux build dependencies listed in [doc/developers.md](doc/developers.md).
+To compile from source, run `cargo build --release`.
 
 ## Packaging
-Information about provided files, how to generate some of them and current package status accross
-platforms can be found [here](/doc/package_maintainers.md).
+This is a personal fork and does not ship distribution packages. The Linux
+x86_64 CI workflow builds and tests the binary from source.

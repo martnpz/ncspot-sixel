@@ -39,7 +39,6 @@ mod traits;
 mod ui;
 mod utils;
 
-#[cfg(unix)]
 mod ipc;
 
 #[cfg(feature = "mpris")]

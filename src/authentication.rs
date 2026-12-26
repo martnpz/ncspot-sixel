@@ -246,12 +246,9 @@ fn write_token(path: &Path, token: &rspotify::Token) {
         return;
     }
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Err(e) = fs::set_permissions(path, fs::Permissions::from_mode(0o600)) {
-            warn!("Failed to restrict permissions on rspotify token cache: {e}");
-        }
+    use std::os::unix::fs::PermissionsExt;
+    if let Err(e) = fs::set_permissions(path, fs::Permissions::from_mode(0o600)) {
+        warn!("Failed to restrict permissions on rspotify token cache: {e}");
     }
 }
 

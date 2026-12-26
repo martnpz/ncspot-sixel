@@ -17,14 +17,11 @@ pub mod pagination;
 pub mod panes;
 pub mod playlists;
 pub mod queue;
-pub mod search;
 pub mod search_results;
-pub mod show;
 pub mod statusbar;
 pub mod tabbedview;
 pub mod tracklist;
 
-#[cfg(feature = "cover")]
 pub mod cover;
 
 /// Create a CursiveRunner which implements the drawing logic and event loop.

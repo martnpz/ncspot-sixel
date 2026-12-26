@@ -5,33 +5,18 @@ version = "2.0.0"
 description = "ncurses Spotify client written in Rust using librespot, inspired by ncmpc and the likes."
 exclude = ["images/**"]
 keywords = ["spotify", "ncurses", "librespot", "terminal"]
-authors.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-
-[badges]
-maintenance = {status = "actively-developed"}
-
-[workspace]
-members = [
-    ".",
-    "xtask"
-]
-
-[workspace.package]
 authors = ["Henrik Friedrichsen <henrik@affekt.org>"]
 edition = "2024"
 license = "BSD-2-Clause"
 repository = "https://github.com/hrkfdn/ncspot"
 
-[workspace.lints.clippy]
+[badges]
+maintenance = {status = "actively-developed"}
+
+[lints.clippy]
 enum_glob_use = "warn"
 use_self = "deny"
 multiple_inherent_impl = "deny"
-
-[lints]
-workspace = true
 
 [profile.release]
 lto = true
@@ -51,7 +36,7 @@ crossbeam-channel = "0.5"
 zbus = {version = "5.16.0", default-features = false, features = ["tokio"], optional = true}
 fern = "0.7"
 futures = "0.3"
-ioctl-rs = {version = "0.2", optional = true}
+ioctl-rs = "0.2"
 libc = "0.2.186"
 librespot-core = "0.8.0"
 librespot-oauth = "0.8.0"
@@ -62,7 +47,6 @@ protobuf = "3.7.2"
 log = "0.4.32"
 parse_duration = "2.1.1"
 rand = "0.10"
-regex = "1"
 serde = "1.0"
 serde_json = "1.0"
 strum = "0.28"
@@ -75,14 +59,13 @@ unicode-width = "0.2.2"
 url = "2.5"
 pipewire = { version = "0.9.2", features = ["v0_3_77"], optional = true }
 rtrb = { version = "0.3", optional = true }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"], optional = true }
-icy_sixel = { version = "0.5.0", optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+icy_sixel = "0.5.0"
 librespot-connect = "0.8.0"
 ciborium = "0.2.2"
 ureq = { version = "2.12", default-features = false, features = ["native-tls", "json"] }
 http = "1"
 
-[target.'cfg(unix)'.dependencies]
 signal-hook = "0.4.4"
 
 [dependencies.rspotify]
@@ -92,6 +75,7 @@ version = "0.16.1"
 
 [dependencies.cursive]
 default-features = false
+features = ["crossterm-backend"]
 version = "0.21.1"
 
 [dependencies.notify-rust]
@@ -102,31 +86,9 @@ features = ["z"]
 optional = true
 
 [features]
-cover = ["ioctl-rs", "dep:image", "dep:icy_sixel"] # Support displaying the album cover
-default = ["share_clipboard", "pipewire_backend", "pulseaudio_backend", "mpris", "notify", "crossterm_backend", "cover"]
+default = ["share_clipboard", "pipewire_backend", "pulseaudio_backend", "mpris", "notify"]
 mpris = ["zbus"] # Allow ncspot to be controlled via MPRIS API
 notify = ["notify-rust"] # Show what's playing via a notification
-crossterm_backend = ["cursive/crossterm-backend"]
 pulseaudio_backend = ["librespot-playback/pulseaudio-backend"]
 share_clipboard = ["arboard", "arboard/wayland-data-control"] # Share a link to the system clipboard
-share_selection = ["arboard", "arboard/wayland-data-control"] # Use the primary selection for sharing - linux and bsd only
 pipewire_backend = ["dep:pipewire", "dep:rtrb"] # Native low-latency PipeWire audio sink
-
-[package.metadata.deb]
-assets = [
-  ["target/release/ncspot", "usr/bin/", "755"],
-  ["misc/ncspot.desktop", "usr/share/applications/", "644"],
-  ["images/logo.svg", "usr/share/icons/hicolor/scalable/apps/ncspot.svg", "644"],
-  ["README.md", "usr/share/doc/ncspot/README.md", "644"],
-]
-depends = "$auto"
-extended-description = """\
-ncurses Spotify client written in Rust using librespot. \
-It is heavily inspired by ncurses MPD clients, such as ncmpc."""
-license-file = ["LICENSE"]
-priority = "optional"
-section = "sound"
-
-[patch.crates-io]
-librespot-connect = { path = "vendor/librespot-connect" }
-cursive = { path = "vendor/cursive-0.21.1" }

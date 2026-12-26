@@ -48,10 +48,6 @@ impl LibraryView {
                     "Playlists",
                     PlaylistsView::new(queue.clone(), library.clone()),
                 ),
-                LibraryTab::Podcasts => tabview.add_tab(
-                    "Podcasts",
-                    ListView::new(library.shows.clone(), queue.clone(), library.clone()),
-                ),
                 LibraryTab::Browse => {
                     if library.cfg.values().client_id.is_none() {
                         tabview.add_tab("Browse", BrowseView::new(queue.clone(), library.clone()));

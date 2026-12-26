@@ -6,10 +6,9 @@ use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use log::{debug, error, info, warn};
 use rspotify::http::HttpError;
 use rspotify::model::{
-    AlbumId, AlbumType, ArtistId, CursorBasedPage, EpisodeId, FullAlbum, FullArtist, FullEpisode,
-    FullPlaylist, FullShow, FullTrack, ItemPositions, LibraryId, Market, Page, PlayableId,
-    PlaylistId, PlaylistResult, PrivateUser, SavedAlbum, SavedTrack, SearchResult, SearchType,
-    Show, ShowId, SimplifiedTrack, TrackId, UserId,
+    AlbumId, AlbumType, ArtistId, CursorBasedPage, FullAlbum, FullArtist, FullPlaylist, FullTrack,
+    ItemPositions, LibraryId, Market, Page, PlayableId, PlaylistId, PlaylistResult, PrivateUser,
+    SavedAlbum, SavedTrack, SearchResult, SearchType, SimplifiedTrack, TrackId, UserId,
 };
 use rspotify::{AuthCodeSpotify, ClientError, ClientResult, Config, prelude::*};
 use tokio::sync::mpsc;
@@ -18,7 +17,6 @@ use tokio::task::JoinHandle;
 use crate::model::album::Album;
 use crate::model::artist::Artist;
 use crate::model::category::Category;
-use crate::model::episode::Episode;
 use crate::model::playable::Playable;
 use crate::model::playlist::Playlist;
 use crate::model::track::Track;
@@ -365,20 +363,6 @@ impl WebApi {
             .ok_or(())
     }
 
-    /// Fetch the show with the given `show_id`.
-    pub fn show(&self, show_id: &str) -> Result<FullShow, ()> {
-        let sid = ShowId::from_id(show_id).map_err(|_| ())?;
-        self.api_with_retry(|api| api.get_a_show(sid.clone(), Some(Market::FromToken)))
-            .ok_or(())
-    }
-
-    /// Fetch the episode with the given `episode_id`.
-    pub fn episode(&self, episode_id: &str) -> Result<FullEpisode, ()> {
-        let eid = EpisodeId::from_id(episode_id).map_err(|_| ())?;
-        self.api_with_retry(|api| api.get_an_episode(eid.clone(), Some(Market::FromToken)))
-            .ok_or(())
-    }
-
     /// Search for items of `searchtype` using the provided `query`. Limit the results to `limit`
     /// items with the given `offset` from the start.
     pub fn search(
@@ -568,63 +552,6 @@ impl WebApi {
         };
 
         ApiResult::new(MAX_SIZE, Arc::new(fetch_page))
-    }
-
-    /// Get all the episodes of the show with the given `show_id`.
-    pub fn show_episodes(&self, show_id: &str) -> ApiResult<Episode> {
-        const MAX_SIZE: u32 = 50;
-        let spotify = self.clone();
-        let show_id = show_id.to_string();
-        let fetch_page = move |offset: u32| {
-            debug!("fetching show {} episodes, offset: {}", &show_id, offset);
-            spotify.api_with_retry(|api| {
-                match api.get_shows_episodes_manual(
-                    ShowId::from_id(&show_id).unwrap(),
-                    Some(Market::FromToken),
-                    Some(50),
-                    Some(offset),
-                ) {
-                    Ok(page) => Ok(ApiPage {
-                        offset: page.offset,
-                        total: page.total,
-                        items: page.items.iter().map(|se| se.into()).collect(),
-                    }),
-                    Err(e) => Err(e),
-                }
-            })
-        };
-
-        ApiResult::new(MAX_SIZE, Arc::new(fetch_page))
-    }
-
-    /// Get the user's saved shows.
-    pub fn get_saved_shows(&self, offset: u32) -> Result<Page<Show>, ()> {
-        self.api_with_retry(|api| api.get_saved_show_manual(Some(50), Some(offset)))
-            .ok_or(())
-    }
-
-    /// Add the shows with the given `ids` to the user's library.
-    pub fn save_shows(&self, ids: &[&str]) -> Result<(), ()> {
-        self.api_with_retry(|api| {
-            api.library_add(
-                ids.iter()
-                    .map(|id| LibraryId::Show(ShowId::from_id(*id).unwrap()))
-                    .collect::<Vec<LibraryId>>(),
-            )
-        })
-        .ok_or(())
-    }
-
-    /// Remove the shows with `ids` from the user's library.
-    pub fn unsave_shows(&self, ids: &[&str]) -> Result<(), ()> {
-        self.api_with_retry(|api| {
-            api.library_remove(
-                ids.iter()
-                    .map(|id| LibraryId::Show(ShowId::from_id(*id).unwrap()))
-                    .collect::<Vec<LibraryId>>(),
-            )
-        })
-        .ok_or(())
     }
 
     /// Get the user's followed artists. `last` is an artist id. If it is specified, the artists

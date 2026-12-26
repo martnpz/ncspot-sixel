@@ -1,6 +1,5 @@
 pub mod sixel;
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -17,21 +16,6 @@ use crate::queue::Queue;
 use crate::traits::{IntoBoxedViewExt, ListItem, ViewExt};
 use crate::ui::album::AlbumView;
 use crate::ui::artist::ArtistView;
-
-/// Whether the terminal reported sixel support. Probed once before cursive
-/// takes over the terminal.
-static SIXEL_SUPPORT: OnceLock<bool> = OnceLock::new();
-
-/// Probe terminal capabilities used for cover rendering. Must be called
-/// before `create_cursive()`.
-pub fn detect_terminal_capabilities() {
-    let _ = SIXEL_SUPPORT.set(sixel::probe_support());
-}
-
-/// Whether the terminal reported sixel support (false before probing).
-pub fn sixel_supported() -> bool {
-    SIXEL_SUPPORT.get().copied().unwrap_or(false)
-}
 
 /// The size of a terminal cell in pixels (queried via TIOCGWINSZ), scaled
 /// down by `scale`. Falls back to a common cell size when the terminal

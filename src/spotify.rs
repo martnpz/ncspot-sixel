@@ -286,7 +286,7 @@ impl Spotify {
         }
 
         let player_config = PlayerConfig {
-            gapless: cfg.values().gapless.unwrap_or(true),
+            gapless: cfg.values().gapless.unwrap_or(false),
             bitrate: bitrate.unwrap_or(Bitrate::Bitrate320),
             normalisation: cfg.values().volnorm.unwrap_or(false),
             normalisation_pregain_db: cfg.values().volnorm_pregain.unwrap_or(0.0),
@@ -600,8 +600,6 @@ pub enum UriType {
     Artist,
     Track,
     Playlist,
-    Show,
-    Episode,
 }
 
 #[derive(Debug)]
@@ -627,10 +625,6 @@ impl FromStr for UriType {
             Ok(Self::Track)
         } else if s.starts_with("spotify:") && s.contains(":playlist:") {
             Ok(Self::Playlist)
-        } else if s.starts_with("spotify:show:") {
-            Ok(Self::Show)
-        } else if s.starts_with("spotify:episode:") {
-            Ok(Self::Episode)
         } else {
             Err(UriParseError)
         }

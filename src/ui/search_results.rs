@@ -5,9 +5,7 @@ use crate::events::{Event, EventManager};
 use crate::library::Library;
 use crate::model::album::Album;
 use crate::model::artist::Artist;
-use crate::model::episode::Episode;
 use crate::model::playlist::Playlist;
-use crate::model::show::Show;
 use crate::model::track::Track;
 use crate::queue::Queue;
 use crate::spotify::{Spotify, UriType};
@@ -33,10 +31,6 @@ pub struct SearchResultsView {
     pagination_artists: Pagination<Artist>,
     results_playlists: Arc<RwLock<Vec<Playlist>>>,
     pagination_playlists: Pagination<Playlist>,
-    results_shows: Arc<RwLock<Vec<Show>>>,
-    pagination_shows: Pagination<Show>,
-    results_episodes: Arc<RwLock<Vec<Episode>>>,
-    pagination_episodes: Pagination<Episode>,
     tabs: TabbedView,
     spotify: Spotify,
     events: EventManager,
@@ -83,8 +77,6 @@ impl SearchResultsView {
         let results_albums = Arc::new(RwLock::new(Vec::new()));
         let results_artists = Arc::new(RwLock::new(Vec::new()));
         let results_playlists = Arc::new(RwLock::new(Vec::new()));
-        let results_shows = Arc::new(RwLock::new(Vec::new()));
-        let results_episodes = Arc::new(RwLock::new(Vec::new()));
 
         let list_tracks = ListView::new(results_tracks.clone(), queue.clone(), library.clone());
         let pagination_tracks = list_tracks.get_pagination().clone();
@@ -95,18 +87,12 @@ impl SearchResultsView {
         let list_playlists =
             ListView::new(results_playlists.clone(), queue.clone(), library.clone());
         let pagination_playlists = list_playlists.get_pagination().clone();
-        let list_shows = ListView::new(results_shows.clone(), queue.clone(), library.clone());
-        let pagination_shows = list_shows.get_pagination().clone();
-        let list_episodes = ListView::new(results_episodes.clone(), queue.clone(), library);
-        let pagination_episodes = list_episodes.get_pagination().clone();
 
         let mut tabs = TabbedView::new();
         tabs.add_tab("Tracks", list_tracks);
         tabs.add_tab("Albums", list_albums);
         tabs.add_tab("Artists", list_artists);
         tabs.add_tab("Playlists", list_playlists);
-        tabs.add_tab("Shows", list_shows);
-        tabs.add_tab("Episodes", list_episodes);
 
         let mut view = Self {
             search_term,
@@ -118,10 +104,6 @@ impl SearchResultsView {
             pagination_artists,
             results_playlists,
             pagination_playlists,
-            results_shows,
-            pagination_shows,
-            results_episodes,
-            pagination_episodes,
             tabs,
             spotify: queue.get_spotify(),
             events,
@@ -271,76 +253,6 @@ impl SearchResultsView {
         Err(())
     }
 
-    fn get_show(
-        spotify: &Spotify,
-        shows: &Arc<RwLock<Vec<Show>>>,
-        query: &str,
-        _offset: usize,
-        _append: bool,
-    ) -> Result<Option<usize>, ()> {
-        if let Ok(result) = spotify.api.show(query).as_ref() {
-            let pls = vec![result.into()];
-            let mut r = shows.write().unwrap();
-            *r = pls;
-            return Ok(None);
-        }
-        Err(())
-    }
-
-    fn search_show(
-        spotify: &Spotify,
-        shows: &Arc<RwLock<Vec<Show>>>,
-        query: &str,
-        offset: usize,
-        append: bool,
-    ) -> Result<Option<usize>, ()> {
-        if let Ok(SearchResult::Shows(results)) =
-            spotify
-                .api
-                .search(SearchType::Show, query, 10, offset as u32)
-        {
-            return Ok(apply_search_page(results, shows, append, |item| {
-                item.into()
-            }));
-        }
-        Err(())
-    }
-
-    fn get_episode(
-        spotify: &Spotify,
-        episodes: &Arc<RwLock<Vec<Episode>>>,
-        query: &str,
-        _offset: usize,
-        _append: bool,
-    ) -> Result<Option<usize>, ()> {
-        if let Ok(result) = spotify.api.episode(query).as_ref() {
-            let e = vec![result.into()];
-            let mut r = episodes.write().unwrap();
-            *r = e;
-            return Ok(None);
-        }
-        Err(())
-    }
-
-    fn search_episode(
-        spotify: &Spotify,
-        episodes: &Arc<RwLock<Vec<Episode>>>,
-        query: &str,
-        offset: usize,
-        append: bool,
-    ) -> Result<Option<usize>, ()> {
-        if let Ok(SearchResult::Episodes(results)) =
-            spotify
-                .api
-                .search(SearchType::Episode, query, 10, offset as u32)
-        {
-            return Ok(apply_search_page(results, episodes, append, |item| {
-                item.into()
-            }));
-        }
-        Err(())
-    }
-
     fn perform_search<I: ListItem + Clone>(
         &self,
         handler: SearchHandler<I>,
@@ -447,24 +359,6 @@ impl SearchResultsView {
                     );
                     self.tabs.set_selected(3);
                 }
-                UriType::Show => {
-                    self.perform_search(
-                        Box::new(Self::get_show),
-                        &self.results_shows,
-                        &query,
-                        None,
-                    );
-                    self.tabs.set_selected(4);
-                }
-                UriType::Episode => {
-                    self.perform_search(
-                        Box::new(Self::get_episode),
-                        &self.results_episodes,
-                        &query,
-                        None,
-                    );
-                    self.tabs.set_selected(5);
-                }
             }
         // Is the query a spotify URL?
         // https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC
@@ -506,24 +400,6 @@ impl SearchResultsView {
                     );
                     self.tabs.set_selected(3);
                 }
-                UriType::Show => {
-                    self.perform_search(
-                        Box::new(Self::get_show),
-                        &self.results_shows,
-                        &url.id,
-                        None,
-                    );
-                    self.tabs.set_selected(4);
-                }
-                UriType::Episode => {
-                    self.perform_search(
-                        Box::new(Self::get_episode),
-                        &self.results_episodes,
-                        &url.id,
-                        None,
-                    );
-                    self.tabs.set_selected(5);
-                }
             }
         } else {
             self.perform_search(
@@ -549,18 +425,6 @@ impl SearchResultsView {
                 &self.results_playlists,
                 &query,
                 Some(&self.pagination_playlists),
-            );
-            self.perform_search(
-                Box::new(Self::search_show),
-                &self.results_shows,
-                &query,
-                Some(&self.pagination_shows),
-            );
-            self.perform_search(
-                Box::new(Self::search_episode),
-                &self.results_episodes,
-                &query,
-                Some(&self.pagination_episodes),
             );
         }
     }

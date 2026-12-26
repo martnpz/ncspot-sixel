@@ -1,25 +1,16 @@
 # Development
 
+This fork targets Arch Linux x86_64, Hyprland/Wayland, Alacritty (or another
+sixel-capable terminal), and PipeWire. macOS, Windows, BSD, PortAudio, and Rodio
+support have been removed.
+
 ## Prerequisites
 - A working [Rust installation](https://www.rust-lang.org/tools/install)
-- Python 3 (needed for building `rust-xcb` dependency)
-
-On Linux, you also need:
-
-- `pkgconf` (sometimes called `pkg-config`)
-- Development headers for the aforementioned runtime dependencies:
-  - Debian and derivatives:
-    ```sh
-    sudo apt install libdbus-1-dev libncursesw5-dev libpulse-dev libssl-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
-    ```
-  - Fedora:
-    ```sh
-    sudo dnf install dbus-devel libxcb-devel ncurses-devel openssl-devel pulseaudio-libs-devel
-    ```
+- `pkgconf`
+- Linux development headers for the build/runtime dependencies:
   - Arch and derivatives:
     ```sh
-    # headers are included in the base packages
-    sudo pacman -S dbus libpulse libxcb ncurses openssl
+    sudo pacman -S dbus libpulse pipewire libxcb ncurses openssl
     ```
 
 ## Debugging
@@ -40,45 +31,33 @@ If ncspot has crashed you can find the latest backtrace at `$NCSPOT_CACHE_DIRECT
 The cache directory can be shown by running `ncspot info`.
 
 ## Compiling
-Compile and install the latest release with `cargo-install`:
+Clone and build locally:
 
 ```sh
-cargo install ncspot
-```
-
-Or clone and build locally:
-
-```sh
-git clone https://github.com/hrkfdn/ncspot
+git clone <this fork>
 cargo build --release
 ```
 
-**You may need to manually set the audio backend on non-Linux OSes.** See [Audio
-Backends](#audio-backends).
+The binary requires a sixel-capable terminal and a Nerd Font.
 
 ## Audio Backends
-ncspot uses PulseAudio by default. Support for other backends can be enabled with the following
-commands.
+The native PipeWire sink is the default. The librespot PulseAudio backend is
+kept as an emergency fallback (enabled by the `pulseaudio_backend` feature and
+selectable with `backend = "pulseaudio"` in the config).
 
-PortAudio for BSD's or macOS
-```sh
-cargo build --no-default-features --features portaudio_backend,pancurses_backend
-```
+## Features
+Default features: `share_clipboard`, `pipewire_backend`, `pulseaudio_backend`,
+`mpris`, and `notify`.
 
-Rodio for Windows
-```sh
-cargo build --no-default-features --features rodio_backend,pancurses_backend
-```
+| Feature             | Default | Description                                                                                |
+|---------------------|---------|--------------------------------------------------------------------------------------------|
+| `pipewire_backend`  | on      | Native PipeWire audio sink.                                                                |
+| `pulseaudio_backend`| on      | librespot PulseAudio fallback.                                                             |
+| `mpris`             | on      | Control `ncspot` via dbus. See [Arch Wiki: MPRIS](https://wiki.archlinux.org/title/MPRIS). |
+| `notify`            | on      | Send a notification to show what's playing.                                                |
+| `share_clipboard`   | on      | Ability to copy the URL of a song/playlist/etc. to system clipboard (X11 + Wayland).       |
 
-## Other Features
-Here are some auxiliary features you may wish to enable:
-
-| Feature           | Default | Description                                                                                |
-|-------------------|---------|--------------------------------------------------------------------------------------------|
-| `cover`           | off     | Add a screen to show the album art.                                                        |
-| `mpris`           | on      | Control `ncspot` via dbus. See [Arch Wiki: MPRIS](https://wiki.archlinux.org/title/MPRIS). |
-| `notify`          | on      | Send a notification to show what's playing.                                                |
-| `share_clipboard` | on      | Ability to copy the URL of a song/playlist/etc. to system clipboard.                       |
+Sixel cover rendering and the crossterm backend are always built in. The old
+`cover`, `crossterm_backend`, and `share_selection` features were removed.
 
 Consult [Cargo.toml](/Cargo.toml) for the full list of supported features.
-

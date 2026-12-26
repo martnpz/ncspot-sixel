@@ -18,10 +18,8 @@ use crate::events::EventManager;
 use crate::library::Library;
 use crate::model::album::Album;
 use crate::model::artist::Artist;
-use crate::model::episode::Episode;
 use crate::model::playable::Playable;
 use crate::model::playlist::Playlist;
-use crate::model::show::Show;
 use crate::model::track::Track;
 use crate::queue::Queue;
 #[cfg(feature = "share_clipboard")]
@@ -33,10 +31,8 @@ use crate::ui::artist::ArtistView;
 use crate::ui::contextmenu::ContextMenu;
 use crate::ui::pagination::Pagination;
 
-#[cfg(feature = "cover")]
 use crate::ui::cover::sixel::SixelImageCache;
 
-#[cfg(feature = "cover")]
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 enum SlotImage {
     #[default]
@@ -50,7 +46,6 @@ enum SlotImage {
     Image(String),
 }
 
-#[cfg(feature = "cover")]
 #[derive(Clone, Default)]
 struct SlotState {
     image: SlotImage,
@@ -76,11 +71,8 @@ pub struct ListView<I: ListItem> {
     pagination: Pagination<I>,
     title: String,
     cfg: Option<Arc<Config>>,
-    #[cfg(feature = "cover")]
     images: Option<Arc<SixelImageCache>>,
-    #[cfg(feature = "cover")]
     events: Option<EventManager>,
-    #[cfg(feature = "cover")]
     slots: RwLock<Vec<SlotState>>,
 }
 
@@ -110,11 +102,8 @@ impl<I: ListItem + Clone> ListView<I> {
             pagination: Pagination::default(),
             title: "".to_string(),
             cfg: None,
-            #[cfg(feature = "cover")]
             images: None,
-            #[cfg(feature = "cover")]
             events: None,
-            #[cfg(feature = "cover")]
             slots: RwLock::new(Vec::new()),
         };
         result.try_paginate();
@@ -129,7 +118,6 @@ impl<I: ListItem + Clone> ListView<I> {
     /// Clear the slot cache without erasing terminal content.
     /// Call this when another view has drawn over this view's terminal area
     /// (e.g. a browser section switch), so the next draw re-emits all sixels.
-    #[cfg(feature = "cover")]
     pub fn invalidate_slots(&self) {
         self.slots.write().unwrap().clear();
     }
@@ -138,7 +126,6 @@ impl<I: ListItem + Clone> ListView<I> {
     /// `images` is the shared sixel cache (None when sixel is unavailable).
     /// `events` is used to schedule a second draw frame after the first frame
     /// clears any stale shadow-buffer content in the thumbnail columns.
-    #[cfg(feature = "cover")]
     pub fn with_thumbnails(
         mut self,
         cfg: Arc<Config>,
@@ -156,7 +143,6 @@ impl<I: ListItem + Clone> ListView<I> {
     }
 
     fn row_height(&self) -> usize {
-        #[cfg(feature = "cover")]
         if self.images.is_some() {
             return self.browser_config(|b| b.row_height).unwrap_or(2).max(1) as usize;
         }
@@ -164,7 +150,6 @@ impl<I: ListItem + Clone> ListView<I> {
     }
 
     fn thumb_columns(&self, cell_px: Vec2) -> usize {
-        #[cfg(feature = "cover")]
         {
             let enabled = self.browser_config(|b| b.thumbnails).unwrap_or(true);
             if enabled && self.images.is_some() && self.row_height() >= 2 {
@@ -176,7 +161,6 @@ impl<I: ListItem + Clone> ListView<I> {
         0
     }
 
-    #[cfg(feature = "cover")]
     fn draw_thumbnail(&self, slot: usize, desired: SlotImage, position: Vec2, side_px: usize) {
         let Some(images) = &self.images else { return };
         let mut slots = self.slots.write().unwrap();
@@ -480,11 +464,8 @@ impl<I: ListItem + Clone> ListView<I> {
 
 impl<I: ListItem + Clone> View for ListView<I> {
     fn draw(&self, printer: &Printer<'_, '_>) {
-        #[cfg(feature = "cover")]
         let cell_px =
             crate::ui::cover::cell_size_px(self.cfg.as_ref().and_then(|c| c.values().cover_max_scale).unwrap_or(1.0));
-        #[cfg(not(feature = "cover"))]
-        let cell_px = Vec2::new(8, 16);
         let thumb_cols = self.thumb_columns(cell_px);
         let text_x = if thumb_cols > 0 { thumb_cols + 1 } else { 0 };
 
@@ -495,7 +476,6 @@ impl<I: ListItem + Clone> View for ListView<I> {
         // (first emission) and frame 2 (Pending re-emission) would produce a
         // non-empty crossterm diff that overwrites the sixel on frame 2.
         // CoverView does the same — that's why it survived resize already.
-        #[cfg(feature = "cover")]
         if thumb_cols > 0 {
             let bg = ColorStyle::new(
                 ColorType::Palette(PaletteColor::Background),
@@ -664,7 +644,6 @@ impl<I: ListItem + Clone> View for ListView<I> {
             });
 
             // Emit sixel thumbnail (out-of-band; spans all rows of this item).
-            #[cfg(feature = "cover")]
             if thumb_cols > 0 {
                 let side_px = rh * cell_px.y;
                 let abs_position = printer.offset;
@@ -680,7 +659,6 @@ impl<I: ListItem + Clone> View for ListView<I> {
     fn layout(&mut self, size: Vec2) {
         if size != self.last_size {
             // Positions changed — force re-emission of all thumbnails.
-            #[cfg(feature = "cover")]
             {
                 self.slots.write().unwrap().clear();
                 // Fire a second trigger so the resize always produces two
@@ -714,7 +692,6 @@ impl<I: ListItem + Clone> View for ListView<I> {
     fn needs_relayout(&self) -> bool {
         // Always redraw when thumbnails are enabled so that after on_leave()
         // clears the slot cache, the very next frame re-emits all sixels.
-        #[cfg(feature = "cover")]
         if self.images.is_some() {
             return true;
         }
@@ -753,7 +730,6 @@ impl<I: ListItem + Clone> ViewExt for ListView<I> {
     }
 
     fn on_leave(&self) {
-        #[cfg(feature = "cover")]
         {
             use std::io::Write;
             let cfg = match &self.cfg { Some(c) => c, None => return };
@@ -1043,16 +1019,6 @@ impl<I: ListItem + Clone> ViewExt for ListView<I> {
                             .api
                             .artist(&url.id)
                             .map(|artist| Artist::from(&artist).as_listitem())
-                            .ok(),
-                        UriType::Episode => spotify
-                            .api
-                            .episode(&url.id)
-                            .map(|episode| Episode::from(&episode).as_listitem())
-                            .ok(),
-                        UriType::Show => spotify
-                            .api
-                            .show(&url.id)
-                            .map(|show| Show::from(&show).as_listitem())
                             .ok(),
                     };
 

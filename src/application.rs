@@ -8,7 +8,6 @@ use cursive::traits::Nameable;
 use cursive::{Cursive, CursiveRunner};
 use log::{error, info, trace};
 
-#[cfg(unix)]
 use signal_hook::{consts::SIGHUP, consts::SIGTERM, iterator::Signals};
 
 use crate::command::Command;
@@ -26,7 +25,6 @@ use crate::{command, queue, spotify};
 #[cfg(feature = "mpris")]
 use crate::mpris::MprisManager;
 
-#[cfg(unix)]
 use crate::ipc::{self, IpcSocket};
 
 /// Set up the global logger to log to `filename`.
@@ -77,7 +75,6 @@ pub struct Application {
     /// Cached artist genres for the info pane.
     genres_cache: ui::info::GenresCache,
     /// An IPC implementation using the D-Bus MPRIS protocol, used to control and inspect ncspot.
-    #[cfg(unix)]
     ipc: Option<IpcSocket>,
     /// The object to render to the terminal.
     cursive: CursiveRunner<Cursive>,
@@ -116,10 +113,6 @@ impl Application {
         let theme = configuration.build_theme();
 
         println!("Connecting to Spotify..");
-
-        // Query the terminal before cursive owns it.
-        #[cfg(feature = "cover")]
-        ui::cover::detect_terminal_capabilities();
 
         // DON'T USE STDOUT AFTER THIS CALL!
         let mut cursive = create_cursive().map_err(|error| error.to_string())?;
@@ -177,7 +170,6 @@ impl Application {
             }
         }
 
-        #[cfg(unix)]
         let ipc = if let Ok(runtime_directory) = utils::create_runtime_directory() {
             Some(
                 ipc::IpcSocket::new(
@@ -197,7 +189,6 @@ impl Application {
             queue.clone(),
             library.clone(),
             configuration.clone(),
-            event_manager.clone(),
         );
 
         cmd_manager.register_all();
@@ -205,17 +196,10 @@ impl Application {
 
         cursive.set_user_data(Rc::new(UserDataInner { cmd: cmd_manager }));
 
-        let search =
-            ui::search::SearchView::new(event_manager.clone(), queue.clone(), library.clone());
-
         let libraryview = ui::library::LibraryView::new(queue.clone(), library.clone());
 
-        let queueview = ui::queue::QueueView::new(queue.clone(), library.clone());
-
-        #[cfg(feature = "cover")]
         let sixel_images = Arc::new(ui::cover::sixel::SixelImageCache::new(event_manager.clone()));
 
-        #[cfg(feature = "cover")]
         let coverview = ui::cover::CoverView::new(
             queue.clone(),
             library.clone(),
@@ -239,27 +223,16 @@ impl Application {
 
         let mut layout =
             ui::layout::Layout::new(status, &event_manager, theme, Arc::clone(&configuration))
-                .screen("search", search.with_name("search"))
-                .screen("library", libraryview.with_name("library"))
-                .screen("queue", queueview);
+                .screen("library", libraryview.with_name("library"));
 
-        #[cfg(feature = "cover")]
         layout.add_screen("cover", coverview.with_name("cover"));
 
         layout.add_screen("lyrics", lyricsview.with_name("lyrics"));
 
         let genres_cache: ui::info::GenresCache = Default::default();
 
-        // Track-list thumbnails are sixel-only; disable them when the
-        // terminal can't show them (unless sixel is forced via config).
-        #[cfg(feature = "cover")]
-        let thumbnails = (ui::cover::sixel_supported()
-            || configuration.values().cover_backend.as_deref() == Some("sixel"))
-        .then(|| sixel_images.clone());
-        #[cfg(feature = "cover")]
-        if let Some(images) = &thumbnails {
-            ui::cover::sixel::set_shared(images.clone());
-        }
+        let thumbnails = Some(sixel_images.clone());
+        ui::cover::sixel::set_shared(sixel_images.clone());
 
         let layout_config = configuration.values().layout.clone().unwrap_or_default();
         let panes_view = ui::panes::PaneLayoutView::new(&layout_config, configuration.clone(), |kind| {
@@ -271,7 +244,6 @@ impl Application {
                         library.clone(),
                         event_manager.clone(),
                         configuration.clone(),
-                        #[cfg(feature = "cover")]
                         thumbnails.clone(),
                     )
                     .with_name("browser")
@@ -288,7 +260,6 @@ impl Application {
                     )
                     .into_boxed_view_ext(),
                 ),
-                #[cfg(feature = "cover")]
                 "cover" => Some(
                     ui::cover::CoverView::new(
                         queue.clone(),
@@ -305,7 +276,6 @@ impl Application {
                         library.clone(),
                         configuration.clone(),
                         genres_cache.clone(),
-                        #[cfg(feature = "cover")]
                         ui::cover::CoverView::new(
                             queue.clone(),
                             library.clone(),
@@ -363,7 +333,6 @@ impl Application {
             event_manager,
             lyrics_manager,
             genres_cache,
-            #[cfg(unix)]
             ipc,
             cursive,
             library,
@@ -373,14 +342,12 @@ impl Application {
 
     /// Start the application and run the event loop.
     pub fn run(&mut self) -> Result<(), String> {
-        #[cfg(unix)]
         let mut signals =
             Signals::new([SIGTERM, SIGHUP]).expect("could not register signal handler");
 
         // cursive event loop
         while self.cursive.is_running() {
             self.cursive.step();
-            #[cfg(unix)]
             for signal in signals.pending() {
                 if signal == SIGTERM || signal == SIGHUP {
                     info!("Caught {signal}, cleaning up and closing");
@@ -395,7 +362,6 @@ impl Application {
                         trace!("event received: {state:?}");
                         self.spotify.update_status(state.clone());
 
-                        #[cfg(unix)]
                         if let Some(ref ipc) = self.ipc {
                             ipc.publish(&state, self.queue.get_current());
                         }

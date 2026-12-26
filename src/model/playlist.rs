@@ -176,11 +176,7 @@ impl ListItem for Playlist {
 
     fn display_right(&self, library: &Library) -> String {
         let saved = if library.is_saved_playlist(self) {
-            if library.cfg.values().use_nerdfont.unwrap_or(false) {
-                "\u{f012c} "
-            } else {
-                "✓ "
-            }
+            "\u{f012c} "
         } else {
             ""
         };
@@ -266,7 +262,6 @@ impl ListItem for Playlist {
                 queue,
                 library,
                 cfg,
-                #[cfg(feature = "cover")]
                 crate::ui::cover::sixel::shared(),
             )
             .with_title(&self.name)

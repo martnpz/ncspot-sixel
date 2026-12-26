@@ -1,64 +1,19 @@
 # User Documentation
 
 ## Installation Instructions
-[![Packaging status](https://repology.org/badge/vertical-allrepos/ncspot.svg)](https://repology.org/project/ncspot/versions)
 
-### On macOS
-`ncspot` is available via [Homebrew](https://brew.sh/):
+This is a personal Linux fork of ncspot (`ncspot-sixel`) targeting Arch Linux
+x86_64, Hyprland/Wayland, Alacritty with sixel support, and PipeWire. Build it
+from source as described in [Compiling](developers.md).
 
-```zsh
-brew install ncspot
-```
+Runtime requirements:
+- PipeWire and WirePlumber (the native PipeWire sink is the default; `libpulse`
+  is kept only as an emergency fallback)
+- `dbus` for MPRIS and desktop notifications
+- a sixel-capable terminal (Alacritty with sixel support) and a Nerd Font
 
-### On Windows
-`ncspot` is available via [Scoop](https://scoop.sh/):
-
-```powershell
-scoop install ncspot
-```
-
-or via [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/):
-
-```powershell
-winget install hrkfdn.ncspot
-```
-
-### On Linux
-<div>
-<a href="https://flathub.org/apps/details/io.github.hrkfdn.ncspot"><img width="130" alt="Download on Flathub" src="https://flathub.org/assets/badges/flathub-badge-en.png"/></a>
-<a href="https://snapcraft.io/ncspot"><img alt="Download on Snapcraft" src="https://snapcraft.io//ncspot/badge.svg"/></a>
-</div>
-
-Your distribution may have packaged `ncspot` in its package repository.
-If so, simply install using your distribution's package manager - it
-is by far the easiest way. If not, you can build from source instead.
-See [Compiling](/doc/developers.md).
-
-In case your package manager does not perform dependency resolution,
-here are the runtime dependencies:
-
-- `dbus`, `libncurses`, `libssl`
-- `libpulse` (or `portaudio`, if built using the PortAudio backend)
-- `libxcb` (if built with the `clipboard` feature)
-- a sixel-capable terminal (if built with the `cover` feature)
-
-### On BSD's
-Your distribution may have packaged `ncspot` in its package repository.
-If so, simply install using your distribution's package manager - it
-is by far the easiest way. If not, you can build from source instead.
-See [Compiling](/doc/developers.md).
-
-### From [crates.io](https://crates.io/crates/ncspot)
-
-`ncspot` can be installed with `cargo`. The `cargo` documentation recommends against installing
-software with it. If another option is available from the ones above, it should be preferred. If no
-recent version is available for your OS, you can use the following command to install `ncspot` from
-[crates.io](https://crates.io/crates/ncspot).
-
-```zsh
-# The --locked option is important and the compilation process might fail without it
-cargo install --locked ncspot
-```
+macOS, Windows, BSD, Flatpak, Snap, and distribution packages are not supported
+by this fork.
 
 ## Key Bindings
 The keybindings listed below are configured by default. Additionally, if you
@@ -70,10 +25,10 @@ playback depending on your desktop environment settings. Have a look at the
 | Key               | Command                                                                       |
 |-------------------|-------------------------------------------------------------------------------|
 | <kbd>?</kbd>      | Show help screen.                                                             |
-| <kbd>F1</kbd>     | Queue (See [specific commands](#queue)).                                      |
-| <kbd>F2</kbd>     | Search.                                                                       |
 | <kbd>F3</kbd>     | Library (See [specific commands](#library)).                                  |
-| <kbd>F8</kbd>     | Album Art (if built with the `cover` feature).                                |
+| <kbd>F4</kbd>     | Multi-pane home screen.                                                       |
+| <kbd>F8</kbd>     | Album Art (sixel cover view).                                                 |
+| <kbd>F9</kbd>     | Synced lyrics screen.                                                         |
 | <kbd>/</kbd>      | Open a Vim-like search bar (See [specific commands](#vim-like-search-bar)).   |
 | <kbd>:</kbd>      | Open a Vim-like command prompt (See [specific commands](#vim-like-commands)). |
 | <kbd>Escape</kbd> | Close Vim-like search bar or command prompt.                                  |
@@ -85,7 +40,7 @@ playback depending on your desktop environment settings. Have a look at the
 | Key                           | Command                                                        |
 |-------------------------------|----------------------------------------------------------------|
 | <kbd>Return</kbd>             | Play track or playlist.                                        |
-| <kbd>Space</kbd>              | Queue track or playlist.                                       |
+| <kbd>Space</kbd>              | Toggle playback (i.e. Play/Pause).                              |
 | <kbd>.</kbd>                  | Play the selected item after the currently playing track.      |
 | <kbd>P</kbd>                  | Move to the currently playing track in the queue.              |
 | <kbd>S</kbd>                  | Save the currently playing item to your library.               |
@@ -133,13 +88,13 @@ When pressing <kbd>O</kbd>:
 
 | Key                           | Command                                                                  |
 |-------------------------------|--------------------------------------------------------------------------|
-| <kbd>X</kbd>                  | Copy the URL to the **currently selected item** to the system clipboard. |
-| <kbd>Shift</kbd>+<kbd>X</kbd> | Copy the URL to the **currently playing track** to the system clipboard. |
+| <kbd>c</kbd>                  | Copy the URL to the **currently selected item** to the system clipboard. |
+| <kbd>Shift</kbd>+<kbd>x</kbd> | Copy the URL to the **currently playing track** to the system clipboard. |
 
 ### Queue
 | Key                          | Command                              |
 |------------------------------|--------------------------------------|
-| <kbd>C</kbd>                 | Clear the entire queue.              |
+| <kbd>x</kbd>                 | Clear the entire queue.              |
 | <kbd>D</kbd>                 | Delete the currently selected track. |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the current queue.              |
 
@@ -175,8 +130,8 @@ Note: \<FOO\> - mandatory arg; [BAR] - optional arg
 | `shuffle` [`on`\|`off`]                                          | Enable or disable shuffle. Omit argument to toggle.                                                                                                                                                                                                             |
 | `previous`                                                       | Play the previous track.                                                                                                                                                                                                                                        |
 | `next`                                                           | Play the next track.                                                                                                                                                                                                                                            |
-| `focus` \<SCREEN\>                                               | Switch to a different view.<br/>\* Valid values for SCREEN: `queue`, `search`, `library`, `cover` (if built with the `cover` feature)                                                                                                                           |
-| `search` \<SEARCH\>                                              | Search for a song/artist/album/etc.                                                                                                                                                                                                                             |
+| `focus` \<SCREEN\>                                               | Switch to a different view.<br/>\* Valid values for SCREEN: `panes`, `library`, `cover`, `lyrics`                                                                                                                                                               |
+| `search` \<SEARCH\>                                              | Search for a song/artist/album/etc. in the browser pane's Search section. An empty search focuses the browser search input.                                                                                                                                    |
 | `clear`                                                          | Clear the queue.                                                                                                                                                                                                                                                |
 | `share` \<ITEM\>                                                 | Copy a shareable URL of the item to the system clipboard. Requires the `share_clipboard` feature.<br/>\* Valid values for ITEM: `selected`, `current`                                                                                                           |
 | `newplaylist` \<NAME\>                                           | Create a new playlist.                                                                                                                                                                                                                                          |
@@ -189,9 +144,9 @@ Note: \<FOO\> - mandatory arg; [BAR] - optional arg
 | `save [current]`                                                 | Save selected item, if `current` is passed the currently playing item will be saved                                                                                                                                                                             |
 
 ## Remote control (IPC)
-Apart from MPRIS, ncspot will also create a domain socket on UNIX platforms (Linux, macOS, *BSD).
-The socket will be created in the platform's runtime directory. Run `ncspot info` to show the
-location of this directory on your platform. Applications or scripts can connect to this socket to
+Apart from MPRIS, ncspot will also create a domain socket on Linux. The socket is created in the
+runtime directory (`$XDG_RUNTIME_DIR/ncspot/ncspot.sock`). Run `ncspot info` to show the
+location of this directory. Applications or scripts can connect to this socket to
 send commands or be notified of the currently playing track, i.e. with `netcat`:
 
 ```
@@ -245,24 +200,23 @@ Possible configuration values are:
 | Name                            | Description                                                    | Possible values                                                                       | Default             |
 |---------------------------------|----------------------------------------------------------------|---------------------------------------------------------------------------------------|---------------------|
 | `command_key`                   | Key to open command line                                       | Single character                                                                      | `:`                 |
-| `initial_screen`                | Screen to show after startup                                   | `"panes"`, `"library"`, `"search"`, `"queue"`, `"lyrics"`, `"cover"`<sup>[1]</sup>    | `"panes"`           |
-| `use_nerdfont`                  | Turn nerdfont glyphs on/off                                    | `true`, `false`                                                                       | `false`             |
-| `flip_status_indicators`        | Reverse play/pause icon meaning<sup>[2]</sup>                  | `true`, `false`                                                                       | `false`             |
-| `backend`                       | Audio backend to use                                           | String<sup>[3]</sup>                                                                  |                     |
+| `initial_screen`                | Screen to show after startup                                   | `"panes"`, `"library"`, `"lyrics"`, `"cover"`                                         | `"panes"`           |
+| `flip_status_indicators`        | Reverse play/pause icon meaning<sup>[1]</sup>                  | `true`, `false`                                                                       | `true`              |
+| `backend`                       | Audio backend to use (`"pipewire"` or `"pulseaudio"`)          | String<sup>[2]</sup>                                                                  | PipeWire            |
 | `backend_device`                | Audio device to configure the backend                          | String                                                                                |                     |
 | `audio_cache`                   | Enable caching of audio files                                  | `true`, `false`                                                                       | `true`              |
 | `audio_cache_size`              | Maximum size of audio cache in MiB                             | Number                                                                                |                     |
 | `volnorm`                       | Enable volume normalization                                    | `true`, `false`                                                                       | `false`             |
 | `volnorm_pregain`               | Normalization pregain to apply in dB (if enabled)              | Number                                                                                | `0.0`               |
-| `default_keybindings`           | Enable default keybindings                                     | `true`, `false`                                                                       | `false`             |
-| `notify`<sup>[4]</sup>          | Enable desktop notifications                                   | `true`, `false`                                                                       | `false`             |
+| `default_keybindings`           | Enable default keybindings                                     | `true`, `false`                                                                       | `true`              |
+| `notify`<sup>[3]</sup>          | Enable desktop notifications                                   | `true`, `false`                                                                       | `false`             |
 | `bitrate`                       | Audio bitrate to use for streaming                             | `96`, `160`, `320`                                                                    | `320`               |
-| `gapless`                       | Enable gapless playback                                        | `true`, `false`                                                                       | `true`              |
+| `gapless`                       | Enable gapless playback                                        | `true`, `false`                                                                       | `false`             |
 | `shuffle`                       | Set default shuffle state                                      | `true`, `false`                                                                       | `false`             |
 | `repeat`                        | Set default repeat mode                                        | `"off"`, `"track"`, `"playlist"`                                                      | `"off"`             |
 | `playback_state`                | Set default playback state                                     | `"Stopped"`, `"Paused"`, `"Playing"`, `"Default"`                                     | `"Paused"`          |
-| `library_tabs`                  | Tabs to show in library screen                                 | Array of `"tracks"`, `"albums"`, `"artists"`, `"playlists"`, `"podcasts"`, `"browse"` | All tabs            |
-| `cover_max_scale`<sup>[1]</sup> | Set maximum scaling ratio for cover art                        | Number                                                                                | `1.0`               |
+| `library_tabs`                  | Tabs to show in library screen                                 | Array of `"tracks"`, `"albums"`, `"artists"`, `"playlists"`, `"browse"`               | All tabs            |
+| `cover_max_scale`               | Set maximum scaling ratio for cover art                        | Number                                                                                | `1.0`               |
 | `hide_display_names`            | Hides spotify usernames in the library header and on playlists | `true`, `false`                                                                       | `false`             |
 | `statusbar_format`              | Formatting for tracks in the statusbar                         | See [track_formatting](#track-formatting)                                             | `%artists - %track` |
 | `[track_format]`                | Set active fields shown in Library/Queue views                 | See [track formatting](#track-formatting)                                             |                     |
@@ -270,50 +224,52 @@ Possible configuration values are:
 | `[theme]`                       | Custom theme                                                   | See [custom theme](#theming)                                                          |                     |
 | `[keybindings]`                 | Custom keybindings                                             | See [custom keybindings](#custom-keybindings)                                         |                     |
 | `ap_port`                       | Set ap-port for librespot (for restrictive firewalls)          | `80`, `443`, `4070`                                                                   |                     |
-| `pipewire_quantum`              | Requested PipeWire quantum in frames at 44.1 kHz<sup>[5]</sup> | Number (e.g. `256` ≈ 6 ms, `1024` ≈ 23 ms)                                            | `1024`              |
-| `cover_backend`<sup>[1]</sup>   | Deprecated; covers always use sixel (value ignored)            | `"sixel"`                                                                             | sixel               |
+| `pipewire_quantum`              | Requested PipeWire quantum in frames at 44.1 kHz<sup>[4]</sup> | Number (e.g. `256` ≈ 6 ms, `1024` ≈ 23 ms)                                            | `1024`              |
 | `[layout]`                      | Pane layout of the `panes` screen                              | See [pane layout](#pane-layout)                                                       |                     |
 | `[icons]`                       | Override individual UI icons                                   | See [icons](#icons)                                                                   |                     |
 
-1. If built with the `cover` feature.
-2. By default the statusbar will show a play icon when a track is playing and
-   a pause icon when playback is stopped. If this setting is enabled, the behavior
-   is reversed.
-3. Run `ncspot -h` for a list of devices.
-4. If built with the `notify` feature.
-5. If built with the `pipewire_backend` feature. Lower values reduce audio
-   latency at the cost of more frequent wakeups.
+The removed keys `use_nerdfont` and `cover_backend` are ignored if present;
+Nerd Font glyphs and sixel covers are always used. Podcasts were removed, so
+`library_tabs` no longer accepts `"podcasts"`.
+
+1. By default the statusbar will show the play/pause action icon according to
+   this setting (the reverse of the current playback state). If this setting is
+   disabled, the icon shows the current playback state.
+2. Run `ncspot -h` for a list of devices.
+3. If built with the `notify` feature.
+4. If built with the `pipewire_backend` feature (default). Lower values reduce
+   audio latency at the cost of more frequent wakeups.
 
 ### Pane Layout
 
 The `panes` screen shows several views side by side. Columns are defined left
 to right with a width in percent; each column stacks one or more panes
 vertically. Valid pane names are `browser`, `tracks`, `info`, `cover`,
-`lyrics`, `playlists` and `queue`. The default is:
+`lyrics`, `playlists` and `queue`. The default is a 70/30 split with `gap = 0`
+and `padding = 0`:
 
 ```toml
 [[layout.columns]]
-width = 20
+width = 70
 panes = ["browser"]
 
 [[layout.columns]]
-width = 40
-panes = ["tracks"]
-
-[[layout.columns]]
-width = 40
+width = 30
 panes = ["info", "lyrics"]
+heights = [40, 60]
 ```
 
 Move focus between panes with `Tab` (next) or `Alt+h/j/k/l`, or remap the
 `focuspane left|right|up|down|next` command.
 
 **browser** — its pane title is a dropdown menu: click it (or press `Shift+O`
-with the pane focused) to switch between Search, Playlists, Albums, Artists
-and Recommendations. `o` opens the selected item in the tracks pane; `Enter`
-plays it. The Search section has an input row on top (`/` focuses it, `Enter`
-searches) with results grouped into tabs below. Recommendations are seeded
-from random saved tracks. Configure with:
+with the pane focused) to switch between Search, Friends, Playlists, Mixes,
+Albums, Artists and Recommendations. `o` opens the selected item in the tracks
+pane; `Enter` plays it. The Search section has an input row on top (`/` focuses
+it, `Enter` searches) with results grouped into tabs below; `:search <term>`
+opens this section directly with results. Recommendations are seeded from
+random saved tracks. The standalone Search and Queue screens were removed;
+queue contents are available via the `queue` pane. Configure with:
 
 ```toml
 [layout.browser]
@@ -323,15 +279,16 @@ sort = "default"   # or "name"
 ```
 
 **tracks** — playlists/albums/artist pages opened anywhere stack inside this
-pane; `Backspace` goes back. Track rows show an album-art thumbnail (sixel
-terminals only), title and artist — album. `/` activates the live filter row,
-`sort <key> [asc|desc]` sorts (persisted per playlist). Configure with:
+pane; `Backspace` goes back. Track rows show a sixel album-art thumbnail, title
+and artist — album. `/` activates the live filter row, `sort <key> [asc|desc]`
+sorts (persisted per playlist). Configure with:
 
 ```toml
 [layout.tracks]
 row_height = 2     # cells per row; 1 = text-only
 thumbnails = true
 filter_row = true
+default_sort = "last_added"
 ```
 
 **info** — always shows the *playing* track: cover image with title, artist
@@ -341,13 +298,12 @@ genres, so they may be empty for some artists).
 ### Icons
 
 Individual icons can be overridden in the `[icons]` table; unset icons use
-nerd-font defaults when `use_nerdfont` is enabled and ASCII defaults
-otherwise. Available keys: `playing`, `paused`, `stopped`, `repeat`,
-`repeat_track`, `shuffle`, `saved`, `updating`, `lyrics_current`.
+the built-in Nerd Font defaults, which match the author's current icon table.
+See [`config.toml.example`](../config.toml.example) for every key and its
+default value (playback, statusbar, pane/dropdown, queue, and playlist icons).
 
 ```toml
 [icons]
-playing = "▶ "
 saved = "♥"
 ```
 
@@ -364,8 +320,8 @@ is invoked.
 
 ```toml
 [lyrics]
-# Horizontal text position: "left", "center" or "right".
-align = "center"
+# Horizontal text position: "left", "center" or "right" (default: "left").
+align = "left"
 ```
 
 ### Custom Keybindings
@@ -446,6 +402,9 @@ cmdline_bg = "black"
 search_match = "light red"
 ```
 
+The built-in dropdown colors inherit from the main palette (`dropdown_fg =
+"Primary"`, `dropdown_bg = "Shadow"`, `dropdown_focused_fg = "HighlightText"`,
+`dropdown_focused_bg = "Highlight"`, `dropdown_border = "TitleSecondary"`).
 More examples can be found in [this pull request](https://github.com/hrkfdn/ncspot/pull/40).
 
 ### Track Formatting
@@ -528,11 +487,11 @@ body = "%artists"
 ```
 
 ### Cover Drawing
-When compiled with the `cover` feature, `ncspot` can draw the album art of the
-current track in a dedicated view (`:focus cover` or <kbd>F8</kbd> by default)
-using sixel graphics. This requires a sixel-capable terminal (e.g. foot,
-xterm with sixel enabled, WezTerm); support is detected automatically via the
-terminal's DA1 reply at startup.
+Album art is always drawn in-process with sixel in the dedicated cover view
+(`:focus cover` or <kbd>F8</kbd> by default), in the info pane, and as
+thumbnails in the browser and tracks panes. A sixel-capable terminal is
+required; no startup capability probe is performed. The removed `cover_backend`
+key is ignored.
 
 To allow scaling up the album art beyond its native resolution (640x640 for
 Spotify covers), use the config key `cover_max_scale`. This is especially useful
@@ -574,9 +533,9 @@ Mix contents load in the background. Unchanged revisions reuse the cache;
 changed playlists refresh on the normal library schedule or with `:update`.
 Failed reads preserve cached contents. This workaround is read-only and uses
 unofficial Spotify services, which can change. Ordinary friends' playlists
-remain outside this fallback. Browse categories are omitted and search uses ten
-results per request. Scroll down to load more search results; pagination does
-not rely on Spotify's sometimes inaccurate result totals.
+remain outside this fallback. Search uses ten results per request. Scroll down
+to load more search results; pagination does not rely on Spotify's sometimes
+inaccurate result totals.
 Right-click a song result and choose **Save to playlist…** to select a destination.
 The result menu and playlist picker scroll when needed. Mouse-wheel scrolling
 continues to work while the search field is focused; dragging the result scrollbar

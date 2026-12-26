@@ -281,7 +281,6 @@ impl LyricsView {
                         format!("{} - {}", t.title, t.artists.join(", "))
                     }
                 }
-                Playable::Episode(e) => e.name.clone(),
             };
             let duration = item.duration_str();
             let dur_w = duration.width();

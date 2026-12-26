@@ -84,12 +84,6 @@ impl LyricsManager {
     pub fn fetch(self: &Arc<Self>, playable: &Playable) {
         let track = match playable {
             Playable::Track(track) => track.clone(),
-            Playable::Episode(episode) => {
-                let mut state = self.state.write().unwrap();
-                state.track_id = Some(episode.id.clone());
-                state.status = LyricsStatus::NotFound;
-                return;
-            }
         };
         let Some(track_id) = track.id.clone() else {
             let mut state = self.state.write().unwrap();

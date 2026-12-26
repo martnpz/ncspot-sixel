@@ -29,7 +29,6 @@ use crate::ui::browser::{DropdownBorder, PaneDropdownMenu};
 use crate::ui::contextmenu::ContextMenu;
 use crate::ui::modal::Modal;
 
-#[cfg(feature = "cover")]
 use crate::ui::cover::CoverView;
 
 /// Cached artist genres, keyed by artist id.
@@ -46,9 +45,7 @@ const MARQUEE_STEP: Duration = Duration::from_millis(220);
 /// Fetch the genres for `playable`'s first artist into `cache`, off-thread.
 /// Call this on track changes; cached artists are not re-fetched.
 pub fn fetch_genres(cache: &GenresCache, spotify: &Spotify, events: &EventManager, playable: &Playable) {
-    let Playable::Track(track) = playable else {
-        return;
-    };
+    let Playable::Track(track) = playable;
     let Some(artist_id) = track.artist_ids.first().cloned() else {
         return;
     };
@@ -93,9 +90,7 @@ pub struct InfoView {
     last_content_w: RwLock<usize>,
     /// Time origin for the long-title marquee animation.
     marquee_start: Instant,
-    #[cfg(feature = "cover")]
     cover_pause: Arc<AtomicBool>,
-    #[cfg(feature = "cover")]
     cover: CoverView,
 }
 
@@ -105,7 +100,7 @@ impl InfoView {
         library: Arc<Library>,
         cfg: Arc<Config>,
         genres: GenresCache,
-        #[cfg(feature = "cover")] cover: CoverView,
+        cover: CoverView,
     ) -> Self {
         // Drive the title marquee: while the current title is long enough to
         // scroll, nudge a redraw each step; otherwise poll slowly (near-free).
@@ -118,7 +113,6 @@ impl InfoView {
                         .get_current()
                         .map(|p| match &p {
                             Playable::Track(t) => t.title.chars().count(),
-                            Playable::Episode(e) => e.name.chars().count(),
                         })
                         .unwrap_or(0);
                     if len >= TITLE_MARQUEE_MIN {
@@ -139,9 +133,7 @@ impl InfoView {
             last_offset: RwLock::new(Vec2::zero()),
             last_content_w: RwLock::new(0),
             marquee_start: Instant::now(),
-            #[cfg(feature = "cover")]
             cover_pause: cover.pause_handle(),
-            #[cfg(feature = "cover")]
             cover,
         }
     }
@@ -159,9 +151,7 @@ impl InfoView {
             return String::new();
         }
 
-        let Playable::Track(track) = playable else {
-            return String::new();
-        };
+        let Playable::Track(track) = playable;
         let Some(artist_id) = track.artist_ids.first() else {
             return String::new();
         };
@@ -193,14 +183,11 @@ impl InfoView {
         let library = self.library.clone();
         let cfg = self.cfg.clone();
 
-        #[cfg(feature = "cover")]
         self.cover_pause.store(true, Ordering::Relaxed);
-        #[cfg(feature = "cover")]
         let cover_pause = self.cover_pause.clone();
 
         EventResult::with_cb(move |s: &mut Cursive| {
             let Some(playable) = queue.get_current() else {
-                #[cfg(feature = "cover")]
                 cover_pause.store(false, Ordering::Relaxed);
                 return;
             };
@@ -238,17 +225,14 @@ impl InfoView {
 
             let queue_cb = queue.clone();
             let library_cb = library.clone();
-            #[cfg(feature = "cover")]
             let cover_pause_cb = cover_pause.clone();
 
             let menu_view = PaneDropdownMenu::new(items, move |s, action| {
                 let Some(playable) = queue_cb.get_current() else {
-                    #[cfg(feature = "cover")]
                     cover_pause_cb.store(false, Ordering::Relaxed);
                     s.pop_layer();
                     return;
                 };
-                #[cfg(feature = "cover")]
                 cover_pause_cb.store(false, Ordering::Relaxed);
                 s.pop_layer();
 
@@ -323,21 +307,16 @@ impl InfoView {
                 }
             });
 
-            #[cfg(feature = "cover")]
             let cover_pause_esc = cover_pause.clone();
-            #[cfg(feature = "cover")]
             let cover_pause_q = cover_pause.clone();
-            #[cfg(feature = "cover")]
             let cover_pause_mouse = cover_pause.clone();
 
             let menu = OnEventView::new(DropdownBorder::new(menu_view))
                 .on_event(Key::Esc, move |s| {
-                    #[cfg(feature = "cover")]
                     cover_pause_esc.store(false, Ordering::Relaxed);
                     s.pop_layer();
                 })
                 .on_event(Event::Char('q'), move |s| {
-                    #[cfg(feature = "cover")]
                     cover_pause_q.store(false, Ordering::Relaxed);
                     s.pop_layer();
                 })
@@ -347,7 +326,6 @@ impl InfoView {
                         matches!(e, Event::Mouse { event: MouseEvent::Press(_), .. })
                     }),
                     move |s| {
-                        #[cfg(feature = "cover")]
                         cover_pause_mouse.store(false, Ordering::Relaxed);
                         s.pop_layer();
                     },
@@ -365,7 +343,6 @@ impl View for InfoView {
 
         let cover_height = printer.size.y.saturating_sub(METADATA_HEIGHT);
 
-        #[cfg(feature = "cover")]
         {
             let cover_printer = printer.cropped((printer.size.x, cover_height));
             self.cover.draw(&cover_printer);
@@ -377,7 +354,6 @@ impl View for InfoView {
 
         let (title, artists) = match &playable {
             Playable::Track(track) => (track.title.clone(), track.artists.join(", ")),
-            Playable::Episode(episode) => (episode.name.clone(), String::new()),
         };
         let genres = self.genres_line(&playable);
 
@@ -413,11 +389,8 @@ impl View for InfoView {
     }
 
     fn layout(&mut self, size: Vec2) {
-        #[cfg(feature = "cover")]
         self.cover
             .layout(Vec2::new(size.x, size.y.saturating_sub(METADATA_HEIGHT)));
-        #[cfg(not(feature = "cover"))]
-        let _ = size;
     }
 
     fn needs_relayout(&self) -> bool {
@@ -439,17 +412,10 @@ impl ViewExt for InfoView {
     }
 
     fn on_leave(&self) {
-        #[cfg(feature = "cover")]
         self.cover.on_leave();
     }
 
     fn on_command(&mut self, s: &mut Cursive, cmd: &Command) -> Result<CommandResult, String> {
-        #[cfg(feature = "cover")]
-        return self.cover.on_command(s, cmd);
-        #[cfg(not(feature = "cover"))]
-        {
-            let _ = (s, cmd);
-            Ok(CommandResult::Ignored)
-        }
+        self.cover.on_command(s, cmd)
     }
 }

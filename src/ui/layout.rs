@@ -152,6 +152,20 @@ impl Layout {
         self.ev.trigger();
     }
 
+    /// Focus the root view of the given screen, clearing any pushed views.
+    pub fn focus_root_screen(&mut self, id: &str) -> bool {
+        if !self.screens.contains_key(id) {
+            return false;
+        }
+        if let Some(stack) = self.stack.get_mut(id) {
+            while let Some(view) = stack.pop() {
+                view.on_leave();
+            }
+        }
+        self.set_screen(id.to_string());
+        true
+    }
+
     pub fn set_result(&mut self, result: Result<Option<String>, String>) {
         self.result = result;
         self.result_time = Some(SystemTime::now());
@@ -170,7 +184,7 @@ impl Layout {
             .layout
             .as_ref()
             .and_then(|l| l.gap_x.or(l.gap))
-            .unwrap_or(1) as usize
+            .unwrap_or(0) as usize
     }
 
     pub fn clear_cmdline(&mut self) {
@@ -500,16 +514,6 @@ impl ViewExt for Layout {
     fn on_command(&mut self, s: &mut Cursive, cmd: &Command) -> Result<CommandResult, String> {
         match cmd {
             Command::Focus(view) => {
-                // Clear search results and return to search bar
-                // If trying to focus search screen while already on it
-                let search_view_name = "search";
-                if view == search_view_name
-                    && self.focus == Some(search_view_name.into())
-                    && let Some(stack) = self.stack.get_mut(search_view_name)
-                {
-                    stack.clear();
-                }
-
                 if self.screens.keys().any(|k| k == view) {
                     self.set_screen(view.clone());
                     let screen = self.screens.get_mut(view).unwrap();

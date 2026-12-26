@@ -24,7 +24,6 @@ use crate::traits::{IntoBoxedViewExt, ListItem, ViewExt};
 use crate::ui::artist::ArtistView;
 use crate::ui::contextmenu::ContextMenu;
 
-#[cfg(feature = "cover")]
 use crate::ui::cover::sixel::SixelImageCache;
 
 /// What a thumbnail slot last emitted to the terminal.
@@ -47,7 +46,6 @@ pub struct TrackListView {
     queue: Arc<Queue>,
     library: Arc<Library>,
     cfg: Arc<Config>,
-    #[cfg(feature = "cover")]
     images: Option<Arc<SixelImageCache>>,
     title: String,
     /// Identifier under which a chosen sort order is persisted (playlist id).
@@ -87,14 +85,13 @@ impl TrackListView {
         queue: Arc<Queue>,
         library: Arc<Library>,
         cfg: Arc<Config>,
-        #[cfg(feature = "cover")] images: Option<Arc<SixelImageCache>>,
+        images: Option<Arc<SixelImageCache>>,
     ) -> Self {
         let mut view = Self {
             content,
             queue,
             library,
             cfg,
-            #[cfg(feature = "cover")]
             images,
             title: "Tracks".to_string(),
             sort_context: None,
@@ -123,10 +120,13 @@ impl TrackListView {
         let saved = self.cfg.state().playlist_orders.get(id).cloned();
         if let Some(order) = saved {
             sort_playables(&mut self.content.write().unwrap(), &order.key, &order.direction);
-        } else if let Some(s) = self.tracks_config(|t| t.default_sort.clone())
-            && let Some((key, dir)) = parse_default_sort(&s)
-        {
-            sort_playables(&mut self.content.write().unwrap(), &key, &dir);
+        } else {
+            let s = self
+                .tracks_config(|t| t.default_sort.clone())
+                .unwrap_or_else(|| "last_added".to_string());
+            if let Some((key, dir)) = parse_default_sort(&s) {
+                sort_playables(&mut self.content.write().unwrap(), &key, &dir);
+            }
         }
         self
     }
@@ -150,7 +150,6 @@ impl TrackListView {
 
     /// Width in cells reserved for thumbnails, 0 when disabled/unavailable.
     fn thumb_columns(&self, cell_px: Vec2) -> usize {
-        #[cfg(feature = "cover")]
         {
             let enabled = self.tracks_config(|t| t.thumbnails).unwrap_or(true);
             if enabled && self.images.is_some() && self.row_height() >= 2 {
@@ -246,7 +245,6 @@ impl TrackListView {
     }
 
     /// Emit/refresh the thumbnail for one slot if needed.
-    #[cfg(feature = "cover")]
     fn draw_thumbnail(&self, slot: usize, desired: SlotImage, position: Vec2, side_px: usize) {
         let Some(images) = &self.images else { return };
         let mut slots = self.slots.write().unwrap();
@@ -326,11 +324,8 @@ impl View for TrackListView {
             });
         }
 
-        #[cfg(feature = "cover")]
         let cell_px =
             crate::ui::cover::cell_size_px(self.cfg.values().cover_max_scale.unwrap_or(1.0));
-        #[cfg(not(feature = "cover"))]
-        let cell_px = Vec2::new(8, 16);
         let thumb_cols = self.thumb_columns(cell_px);
         let side_px = row_height * cell_px.y;
         let text_x = if thumb_cols > 0 { thumb_cols + 1 } else { 0 };
@@ -348,7 +343,6 @@ impl View for TrackListView {
             let abs_position = printer.offset + Vec2::new(0, y0);
 
             let Some((content_index, item)) = item else {
-                #[cfg(feature = "cover")]
                 self.draw_thumbnail(slot, SlotImage::Empty, abs_position, side_px);
                 continue;
             };
@@ -392,7 +386,6 @@ impl View for TrackListView {
             let duration = item.display_right(&self.library);
             let title = match item {
                 Playable::Track(track) => track.title.clone(),
-                Playable::Episode(episode) => episode.name.clone(),
             };
 
             printer.with_style(title_style, |printer| {
@@ -417,7 +410,6 @@ impl View for TrackListView {
                 });
             }
 
-            #[cfg(feature = "cover")]
             {
                 let desired = match item.cover_url() {
                     Some(url) if thumb_cols > 0 => SlotImage::Image(url),
@@ -565,7 +557,6 @@ impl ViewExt for TrackListView {
         // Fix: write spaces directly to /dev/tty at each thumbnail position
         // so the terminal's pixel layer is cleared. The shadow buffer is
         // already correct (spaces), so cursive stays consistent.
-        #[cfg(feature = "cover")]
         {
             use std::io::Write;
             let cell_px = crate::ui::cover::cell_size_px(

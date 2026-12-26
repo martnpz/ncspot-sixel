@@ -1,5 +1,5 @@
 ## Resource Footprint Comparison
-Measured using `ps_mem` on Linux during playback:
+Measured using `ps_mem` on Arch Linux x86_64 during PipeWire playback:
 
 | Client  | Private Memory | Shared Memory | Total      |
 |---------|----------------|---------------|------------|

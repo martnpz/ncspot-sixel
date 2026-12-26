@@ -226,8 +226,8 @@ impl PaneLayoutView {
             columns,
             focused: (0, 0),
             last_size: Vec2::zero(),
-            gap_x: config.gap_x.or(config.gap).unwrap_or(1) as usize,
-            gap_y: config.gap_y.or(config.gap).unwrap_or(1) as usize,
+            gap_x: config.gap_x.or(config.gap).unwrap_or(0) as usize,
+            gap_y: config.gap_y.or(config.gap).unwrap_or(0) as usize,
             padding_x: config.padding_x.or(config.padding).unwrap_or(0) as usize,
             padding_y: config.padding_y.or(config.padding).unwrap_or(0) as usize,
             cfg,
@@ -248,6 +248,25 @@ impl PaneLayoutView {
         self.columns
             .get_mut(self.focused.0)
             .and_then(|column| column.panes.get_mut(self.focused.1))
+    }
+
+    /// Focus the first pane of the given kind, if present.
+    pub fn focus_kind(&mut self, kind: &str) {
+        let target = self.columns.iter().enumerate().find_map(|(ci, column)| {
+            column
+                .panes
+                .iter()
+                .position(|pane| pane.kind == kind)
+                .map(|pi| (ci, pi))
+        });
+        if let Some(target) = target
+            && target != self.focused
+        {
+            if let Some(pane) = self.focused_pane() {
+                pane.top().on_leave();
+            }
+            self.focused = target;
+        }
     }
 
     fn move_focus(&mut self, direction: PaneDirection) {
@@ -513,7 +532,7 @@ impl ViewExt for PaneLayoutView {
         // Every pane can be showing sixel graphics (browser thumbnails, the
         // info-pane cover, …) at once, so blank them all — not just the
         // focused one — or their covers linger as artifacts after a screen
-        // switch (F1–F4). on_leave also clears each pane's slot cache so the
+        // switch (F3/F4). on_leave also clears each pane's slot cache so the
         // panes re-emit cleanly when this screen is shown again.
         for column in &self.columns {
             for pane in &column.panes {

@@ -18,18 +18,15 @@ pub fn info() -> Result<(), String> {
             .unwrap_or("not found".into())
     );
 
-    #[cfg(unix)]
-    {
-        use crate::utils::user_runtime_directory;
+    use crate::utils::user_runtime_directory;
 
-        let user_runtime_directory = user_runtime_directory();
-        println!(
-            "USER_RUNTIME_PATH {}",
-            user_runtime_directory
-                .map(|path| path.to_string_lossy().to_string())
-                .unwrap_or("not found".into())
-        );
-    }
+    let user_runtime_directory = user_runtime_directory();
+    println!(
+        "USER_RUNTIME_PATH {}",
+        user_runtime_directory
+            .map(|path| path.to_string_lossy().to_string())
+            .unwrap_or("not found".into())
+    );
 
     Ok(())
 }

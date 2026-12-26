@@ -15,10 +15,8 @@ use zbus::{connection, interface};
 use crate::application::ASYNC_RUNTIME;
 use crate::library::Library;
 use crate::model::album::Album;
-use crate::model::episode::Episode;
 use crate::model::playable::Playable;
 use crate::model::playlist::Playlist;
-use crate::model::show::Show;
 use crate::model::track::Track;
 use crate::queue::RepeatSetting;
 use crate::spotify::UriType;
@@ -144,7 +142,6 @@ impl MprisPlayer {
                         .ok()
                 }
             }
-            Playable::Episode(episode) => Some(Playable::Episode(episode)),
         });
         let playable = playable_full.as_ref();
 
@@ -217,7 +214,6 @@ impl MprisPlayer {
                 playable
                     .map(|t| match t {
                         Playable::Track(t) => t.title.clone(),
-                        Playable::Episode(ep) => ep.name.clone(),
                     })
                     .unwrap_or_default()
                     .into(),
@@ -423,32 +419,6 @@ impl MprisPlayer {
                         let index = self.queue.append_next(tracks);
                         self.queue.play(index, should_shuffle, should_shuffle)
                     }
-                }
-            }
-            Some(UriType::Show) => {
-                if let Ok(s) = self.spotify.api.show(&id) {
-                    let mut show: Show = (&s).into();
-                    let spotify = self.spotify.clone();
-                    show.load_all_episodes(spotify);
-                    if let Some(e) = &show.episodes {
-                        let should_shuffle = self.queue.get_shuffle();
-                        self.queue.clear();
-                        let mut ep = e.clone();
-                        ep.reverse();
-                        let index = self.queue.append_next(
-                            &ep.iter()
-                                .map(|episode| Playable::Episode(episode.clone()))
-                                .collect::<Vec<_>>(),
-                        );
-                        self.queue.play(index, should_shuffle, should_shuffle)
-                    }
-                }
-            }
-            Some(UriType::Episode) => {
-                if let Ok(e) = self.spotify.api.episode(&id) {
-                    self.queue.clear();
-                    self.queue.append(Playable::Episode(Episode::from(&e)));
-                    self.queue.play(0, false, false)
                 }
             }
             Some(UriType::Artist) => {

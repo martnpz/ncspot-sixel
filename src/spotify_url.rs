@@ -15,9 +15,7 @@ impl fmt::Display for SpotifyUrl {
         let type_seg = match self.uri_type {
             UriType::Album => "album",
             UriType::Artist => "artist",
-            UriType::Episode => "episode",
             UriType::Playlist => "playlist",
-            UriType::Show => "show",
             UriType::Track => "track",
         };
         write!(f, "https://open.spotify.com/{}/{}", type_seg, self.id)
@@ -55,9 +53,7 @@ impl SpotifyUrl {
         let uri_type = match entity.to_lowercase().as_str() {
             "album" => Some(UriType::Album),
             "artist" => Some(UriType::Artist),
-            "episode" => Some(UriType::Episode),
             "playlist" => Some(UriType::Playlist),
-            "show" => Some(UriType::Show),
             "track" => Some(UriType::Track),
             "user" => {
                 let _user_id = path_segments.next()?;
@@ -103,14 +99,6 @@ mod tests {
         test_cases.insert(
             "https://open.spotify.com/user/~villainy~/playlist/0OgoSs65CLDPn6AF6tsZVg",
             SpotifyUrl::new("0OgoSs65CLDPn6AF6tsZVg", UriType::Playlist),
-        );
-        test_cases.insert(
-            "https://open.spotify.com/show/4MZfJbM2MXzZdPbv6gi5lJ",
-            SpotifyUrl::new("4MZfJbM2MXzZdPbv6gi5lJ", UriType::Show),
-        );
-        test_cases.insert(
-            "https://open.spotify.com/episode/3QE6rfmjRaeqXSqeWcIWF6",
-            SpotifyUrl::new("3QE6rfmjRaeqXSqeWcIWF6", UriType::Episode),
         );
         test_cases.insert(
             "https://open.spotify.com/artist/6LEeAFiJF8OuPx747e1wxR",

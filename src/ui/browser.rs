@@ -25,7 +25,6 @@ use crate::ui::listview::ListView;
 use crate::ui::search_results::SearchResultsView;
 use crate::ui::tracklist::TrackListView;
 
-#[cfg(feature = "cover")]
 use crate::ui::cover::sixel::SixelImageCache;
 
 /// Thin wrapper that draws a rounded border (╭╮╰╯) around an inner view.
@@ -292,7 +291,7 @@ impl BrowserView {
         library: Arc<Library>,
         events: EventManager,
         cfg: Arc<Config>,
-        #[cfg(feature = "cover")] images: Option<Arc<SixelImageCache>>,
+        images: Option<Arc<SixelImageCache>>,
     ) -> Self {
         let browser_cfg = cfg.values().layout.as_ref().and_then(|l| l.browser.clone());
         let browser_cfg = browser_cfg.unwrap_or_default();
@@ -321,10 +320,12 @@ impl BrowserView {
             .and_then(BrowserSection::parse)
             .filter(|section| sections.contains(section))
             .unwrap_or_else(|| {
-                *sections
+                sections
                     .iter()
-                    .find(|s| **s != BrowserSection::Search)
-                    .unwrap_or(&sections[0])
+                    .find(|s| **s == BrowserSection::Playlists)
+                    .or_else(|| sections.iter().find(|s| **s != BrowserSection::Search))
+                    .copied()
+                    .unwrap_or(sections[0])
             });
 
         // Section lists: live library collections, or sorted snapshots when
@@ -358,40 +359,27 @@ impl BrowserView {
             queue.clone(),
             library.clone(),
             cfg.clone(),
-            #[cfg(feature = "cover")]
             images.clone(),
         )
         .with_title("Recommendations");
 
-        #[cfg(feature = "cover")]
         let playlists_list = ListView::new(playlists_content.clone(), queue.clone(), library.clone())
             .with_thumbnails(cfg.clone(), images.clone(), events.clone());
-        #[cfg(not(feature = "cover"))]
-        let playlists_list = ListView::new(playlists_content.clone(), queue.clone(), library.clone());
 
-        #[cfg(feature = "cover")]
         let albums_list = ListView::new(albums_content.clone(), queue.clone(), library.clone())
             .with_thumbnails(cfg.clone(), images.clone(), events.clone());
-        #[cfg(not(feature = "cover"))]
-        let albums_list = ListView::new(albums_content.clone(), queue.clone(), library.clone());
 
         // Mixes: filled lazily from the library on first/each visit.
         let mixes_content: Arc<RwLock<Vec<crate::model::playlist::Playlist>>> =
             Arc::new(RwLock::new(Vec::new()));
-        #[cfg(feature = "cover")]
         let mixes_list = ListView::new(mixes_content.clone(), queue.clone(), library.clone())
             .with_thumbnails(cfg.clone(), images.clone(), events.clone());
-        #[cfg(not(feature = "cover"))]
-        let mixes_list = ListView::new(mixes_content.clone(), queue.clone(), library.clone());
 
         // Friends: fetched lazily from the buddylist on first visit.
         let friends_content: Arc<RwLock<Vec<crate::friends::Friend>>> =
             Arc::new(RwLock::new(Vec::new()));
-        #[cfg(feature = "cover")]
         let friends_list = ListView::new(friends_content.clone(), queue.clone(), library.clone())
             .with_thumbnails(cfg.clone(), images.clone(), events.clone());
-        #[cfg(not(feature = "cover"))]
-        let friends_list = ListView::new(friends_content.clone(), queue.clone(), library.clone());
 
         Self {
             playlists: playlists_list,
@@ -429,7 +417,6 @@ impl BrowserView {
         // thumbnail sections' slot caches so the incoming section re-emits its
         // sixels from scratch instead of skipping because a stale position
         // matches.
-        #[cfg(feature = "cover")]
         {
             self.section_view_mut().on_leave();
             self.playlists.invalidate_slots();
@@ -528,6 +515,18 @@ impl BrowserView {
                 Err(()) => error!("failed to fetch recommendations"),
             }
         });
+    }
+
+    /// Run a search query in the browser's in-pane search section.
+    pub fn search(&mut self, query: &str) {
+        self.search_input = query.to_string();
+        self.set_section(BrowserSection::Search);
+        if query.is_empty() {
+            self.search_results = None;
+            self.search_input_active = true;
+        } else {
+            self.submit_search();
+        }
     }
 
     fn submit_search(&mut self) {
@@ -798,7 +797,6 @@ impl ViewExt for BrowserView {
         // A view that was pushed on top of us was popped: the terminal area
         // was overwritten while it was showing. Invalidate slot state so the
         // next draw re-emits all sixels instead of deduplication-skipping them.
-        #[cfg(feature = "cover")]
         {
             self.playlists.invalidate_slots();
             self.albums.invalidate_slots();

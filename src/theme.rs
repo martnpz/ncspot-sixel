@@ -134,7 +134,7 @@ pub fn load(theme_cfg: &Option<ConfigTheme>) -> Theme {
 
     let c = theme_cfg.as_ref().and_then(|t| t.dropdown_bg.as_deref())
         .and_then(|s| resolve_color(s, &palette))
-        .unwrap_or_else(|| palette[HighlightInactive]);
+        .unwrap_or_else(|| palette[Shadow]);
     palette.set_color("dropdown_bg", c);
 
     let c = theme_cfg.as_ref().and_then(|t| t.dropdown_focused_fg.as_deref())

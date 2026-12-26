@@ -4,7 +4,6 @@ use rspotify::model::PlayableItem;
 use crate::library::Library;
 use crate::model::album::Album;
 use crate::model::artist::Artist;
-use crate::model::episode::Episode;
 use crate::model::track::Track;
 use crate::queue::Queue;
 use crate::traits::{ListItem, ViewExt};
@@ -16,7 +15,6 @@ use std::sync::Arc;
 #[serde(tag = "type")]
 pub enum Playable {
     Track(Track),
-    Episode(Episode),
 }
 
 /// Sort a list of playables in place. Non-track items keep their position
@@ -105,26 +103,19 @@ impl Playable {
             )
             .replace(
                 "%title",
-                match playable.clone() {
-                    Self::Episode(episode) => episode.name,
-                    Self::Track(track) => track.title,
-                }
-                .as_str(),
+                match playable {
+                    Self::Track(track) => track.title.as_str(),
+                },
             )
             .replace(
                 "%album",
-                match playable.clone() {
-                    Self::Track(track) => track.album.unwrap_or_default(),
-                    _ => String::new(),
-                }
-                .as_str(),
+                match playable {
+                    Self::Track(track) => track.album.as_deref().unwrap_or_default(),
+                },
             )
             .replace(
                 "%saved",
-                if library.is_saved_track(&match playable.clone() {
-                    Self::Episode(episode) => Self::Episode(episode),
-                    Self::Track(track) => Self::Track(track),
-                }) {
+                if library.is_saved_track(playable) {
                     library.cfg.icon(crate::config::IconKind::Saved)
                 } else {
                     String::new()
@@ -137,49 +128,42 @@ impl Playable {
     pub fn id(&self) -> Option<String> {
         match self {
             Self::Track(track) => track.id.clone(),
-            Self::Episode(episode) => Some(episode.id.clone()),
         }
     }
 
     pub fn uri(&self) -> String {
         match self {
             Self::Track(track) => track.uri.clone(),
-            Self::Episode(episode) => episode.uri.clone(),
         }
     }
 
     pub fn cover_url(&self) -> Option<String> {
         match self {
             Self::Track(track) => track.cover_url.clone(),
-            Self::Episode(episode) => episode.cover_url.clone(),
         }
     }
 
     pub fn duration(&self) -> u32 {
         match self {
             Self::Track(track) => track.duration,
-            Self::Episode(episode) => episode.duration,
         }
     }
 
     pub fn list_index(&self) -> usize {
         match self {
             Self::Track(track) => track.list_index,
-            Self::Episode(episode) => episode.list_index,
         }
     }
 
     pub fn set_list_index(&mut self, index: usize) {
         match self {
             Self::Track(track) => track.list_index = index,
-            Self::Episode(episode) => episode.list_index = index,
         }
     }
 
     pub fn set_added_at(&mut self, added_at: Option<DateTime<Utc>>) {
         match self {
             Self::Track(track) => track.added_at = added_at,
-            Self::Episode(episode) => episode.added_at = added_at,
         }
     }
 
@@ -190,14 +174,12 @@ impl Playable {
     pub fn as_listitem(&self) -> Box<dyn ListItem> {
         match self {
             Self::Track(track) => track.as_listitem(),
-            Self::Episode(episode) => episode.as_listitem(),
         }
     }
 
     pub fn is_suggested(&self) -> bool {
         match self {
             Self::Track(track) => track.is_suggested,
-            Self::Episode(_) => false,
         }
     }
 }
@@ -205,8 +187,8 @@ impl Playable {
 impl From<&PlayableItem> for Playable {
     fn from(item: &PlayableItem) -> Self {
         match item {
-            PlayableItem::Episode(episode) => Self::Episode(episode.into()),
             PlayableItem::Track(track) => Self::Track(track.into()),
+            PlayableItem::Episode(_) => panic!("Podcast episodes are not supported"),
             PlayableItem::Unknown(value) => panic!("Unknown playable item {value:?}"),
         }
     }
@@ -215,14 +197,11 @@ impl From<&PlayableItem> for Playable {
 impl From<&Playable> for Option<rspotify::prelude::PlayableId<'_>> {
     fn from(p: &Playable) -> Self {
         match p {
-            Playable::Track(t) => {
-                t.id.clone()
-                    .and_then(|id| rspotify::model::TrackId::from_id(id).ok())
-                    .map(rspotify::prelude::PlayableId::Track)
-            }
-            Playable::Episode(e) => rspotify::model::EpisodeId::from_id(e.id.clone())
-                .map(rspotify::prelude::PlayableId::Episode)
-                .ok(),
+            Playable::Track(t) => t
+                .id
+                .clone()
+                .and_then(|id| rspotify::model::TrackId::from_id(id).ok())
+                .map(rspotify::prelude::PlayableId::Track),
         }
     }
 }
@@ -231,7 +210,6 @@ impl fmt::Display for Playable {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Track(track) => track.fmt(f),
-            Self::Episode(episode) => episode.fmt(f),
         }
     }
 }
@@ -303,5 +281,41 @@ impl ListItem for Playable {
 
     fn as_listitem(&self) -> Box<dyn ListItem> {
         self.as_listitem()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_track_playable_deserializes_and_roundtrips_cbor() {
+        let legacy = serde_json::json!({
+            "type": "Track",
+            "id": "test",
+            "uri": "spotify:track:test",
+            "title": "Legacy track",
+            "track_number": 1,
+            "disc_number": 1,
+            "duration": 1000,
+            "artists": [],
+            "artist_ids": [],
+            "album_artists": [],
+            "url": "",
+            "list_index": 0,
+            "is_local": false
+        });
+        let playable: Playable = serde_json::from_value(legacy).unwrap();
+        let Playable::Track(track) = &playable;
+        assert_eq!(track.title, "Legacy track");
+
+        let mut bytes = Vec::new();
+        ciborium::into_writer(&playable, &mut bytes).unwrap();
+        let decoded: Playable = ciborium::from_reader(bytes.as_slice()).unwrap();
+        let Playable::Track(decoded) = decoded;
+        assert_eq!(decoded.title, "Legacy track");
+
+        let serialized = serde_json::to_value(&playable).unwrap();
+        assert_eq!(serialized["type"], "Track");
     }
 }

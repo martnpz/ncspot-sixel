@@ -138,7 +138,7 @@ impl StatusBar {
     fn playback_indicator(&self) -> String {
         let status = self.spotify.get_current_status();
         let cfg = &self.library.cfg;
-        let flipped = cfg.values().flip_status_indicators.unwrap_or(false);
+        let flipped = cfg.values().flip_status_indicators.unwrap_or(true);
         let (play, pause, stop) = (
             cfg.icon(IconKind::Playing),
             cfg.icon(IconKind::Paused),
@@ -170,7 +170,7 @@ impl StatusBar {
             .statusbar
             .as_ref()
             .and_then(|s| s.style.clone())
-            .unwrap_or_else(|| "square".to_string())
+            .unwrap_or_else(|| "rounded".to_string())
     }
 
     fn bar_chars(&self) -> (&'static str, &'static str) {
@@ -232,7 +232,7 @@ impl StatusBar {
     fn controls_style(&self) -> String {
         self.library.cfg.values().statusbar.as_ref()
             .and_then(|s| s.controls_style.clone())
-            .unwrap_or_else(|| "square".to_string())
+            .unwrap_or_else(|| "rounded".to_string())
     }
 
     fn controls_cap_left(&self) -> String {
@@ -487,7 +487,7 @@ impl View for StatusBar {
             if t.is_suggested() {
                 let tag = self.library.cfg.values().statusbar.as_ref()
                     .and_then(|s| s.suggested_tag.clone())
-                    .unwrap_or_else(|| "[N] ".to_string());
+                    .unwrap_or_else(|| "(\u{f4f5}) ".to_string());
                 if !tag.is_empty() {
                     return format!("{}{}", tag, formatted);
                 }
